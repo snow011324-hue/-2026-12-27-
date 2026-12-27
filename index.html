@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>バーチャルピアノ - 音ゲー風（月の光フル・和音対応）</title>
+  <title>バーチャルピアノ - 音ゲー風（グランドピアノ音源・曲追加対応）</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     body {
@@ -100,11 +100,7 @@
   <header class="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
     <div class="flex items-center gap-2">
       <span class="font-bold text-sky-400">🎹 Web Piano</span>
-      <select id="songSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
-        <option value="clair">月の光（ドビュッシー / フル構成・中〜上級）</option>
-        <option value="moonlight">月光ソナタ 第1楽章（中級・3音和音）</option>
-        <option value="canon">カノン（上級・3〜4音和音）</option>
-      </select>
+      <select id="songSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100"></select>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -148,18 +144,15 @@
   <!-- 落下ノーツエリア -->
   <main class="relative flex-1 flex flex-col justify-end overflow-hidden bg-slate-950">
     <div id="fallArea" class="relative w-full h-56 sm:h-72 overflow-hidden border-b-2 border-sky-500/70 bg-[radial-gradient(circle_at_bottom,#172554_0%,#020617_75%)]">
-      <!-- ガイドライン -->
       <div class="absolute bottom-0 left-0 right-0 h-1 bg-sky-400/80 shadow-[0_0_10px_#38bdf8]"></div>
     </div>
-
-    <!-- ピアノ鍵盤エリア -->
     <div id="piano" class="relative w-full h-36 sm:h-48 flex bg-slate-900 px-0.5 pb-1"></div>
   </main>
 
   <script>
-    // ===== Web Audio API ピアノ音源 =====
+    // ===== Web Audio API グランドピアノ風音源 =====
     let audioCtx = null;
-    const activeOscs = new Map();
+    let noiseBuffer = null;
     let sustainOn = true;
     let transpose = 0;
 
@@ -169,6 +162,14 @@
       }
       if (audioCtx.state === 'suspended') {
         audioCtx.resume();
+      }
+      if (!noiseBuffer) {
+        const len = Math.floor(audioCtx.sampleRate * 0.04);
+        noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.25));
+        }
       }
     }
 
@@ -182,53 +183,72 @@
       const freq = midiToFreq(targetMidi);
       const now = audioCtx.currentTime;
 
+      // 音域に応じた倍音バランスと減衰（低音は重く、高音は短め）
+      const registerFactor = Math.max(0.45, Math.min(1.25, 1.15 - (targetMidi - 60) * 0.015));
+      const decaySec = sustainOn
+        ? Math.max(1.2, (duration + 1.4) * registerFactor)
+        : Math.max(0.45, (duration + 0.35) * registerFactor);
+
+      // ローパスフィルタ（ハンマーの硬さ→時間経過で丸くなる）
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.Q.setValueAtTime(0.8, now);
+      filter.frequency.setValueAtTime(Math.min(9000, freq * 6.5), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(450, freq * 1.6), now + Math.min(1.2, decaySec * 0.55));
+
       const masterGain = audioCtx.createGain();
-      const osc1 = audioCtx.createOscillator();
-      const osc2 = audioCtx.createOscillator();
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.linearRampToValueAtTime(0.24, now + 0.008);
+      masterGain.gain.exponentialRampToValueAtTime(0.0008, now + decaySec);
 
-      osc1.type = 'triangle';
-      osc2.type = 'sine';
-      osc1.frequency.setValueAtTime(freq, now);
-      osc2.frequency.setValueAtTime(freq * 2, now);
+      // 基音＋倍音群（グランドピアノの響きを近似）
+      const partials = [
+        { ratio: 1, gain: 1.0, type: 'triangle', tail: 1.0 },
+        { ratio: 2, gain: 0.42, type: 'sine', tail: 0.72 },
+        { ratio: 3, gain: 0.14, type: 'sine', tail: 0.45 },
+        { ratio: 4, gain: 0.06, type: 'sine', tail: 0.28 }
+      ];
 
-      const g2 = audioCtx.createGain();
-      g2.gain.setValueAtTime(0.18, now);
+      partials.forEach((p) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const partDecay = Math.max(0.18, decaySec * p.tail);
+        osc.type = p.type;
+        osc.frequency.setValueAtTime(freq * p.ratio, now);
+        // わずかなデチューンで生楽器の揺らぎを付与
+        if (p.ratio === 2) osc.detune.setValueAtTime(1.8, now);
 
-      osc1.connect(masterGain);
-      osc2.connect(g2);
-      g2.connect(masterGain);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(p.gain, now + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + partDecay);
+
+        osc.connect(g);
+        g.connect(filter);
+        osc.start(now);
+        osc.stop(now + partDecay + 0.05);
+      });
+
+      // 打鍵アタック（ハンマーが弦に触れる瞬間の短いノイズ）
+      const hammer = audioCtx.createBufferSource();
+      hammer.buffer = noiseBuffer;
+      const hammerFilter = audioCtx.createBiquadFilter();
+      hammerFilter.type = 'bandpass';
+      hammerFilter.frequency.setValueAtTime(Math.min(4500, freq * 4), now);
+      hammerFilter.Q.setValueAtTime(1.2, now);
+      const hammerGain = audioCtx.createGain();
+      hammerGain.gain.setValueAtTime(0.09, now);
+      hammerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      hammer.connect(hammerFilter);
+      hammerFilter.connect(hammerGain);
+      hammerGain.connect(masterGain);
+      hammer.start(now);
+
+      filter.connect(masterGain);
       masterGain.connect(audioCtx.destination);
-
-      const release = sustainOn ? Math.max(1.4, duration + 0.9) : Math.max(0.45, duration);
-      masterGain.gain.setValueAtTime(0.001, now);
-      masterGain.gain.exponentialRampToValueAtTime(0.22, now + 0.015);
-      masterGain.gain.exponentialRampToValueAtTime(0.001, now + release);
-
-      osc1.start(now);
-      osc2.start(now);
-      osc1.stop(now + release + 0.05);
-      osc2.stop(now + release + 0.05);
-
-      return { osc1, osc2, masterGain };
     }
 
     // ===== 鍵盤構成 (C3=48 〜 C6=84) =====
-    // 白鍵22鍵 + 黒鍵15鍵。PCキーボードはShift不要の直感配列（C4=60付近をA〜;）
     const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-    const KEY_CODES = {
-      // 低音オクターブ (C3-B3)
-      48: 'KeyZ', 49: 'KeyS', 50: 'KeyX', 51: 'KeyD', 52: 'KeyC',
-      53: 'KeyV', 54: 'KeyG', 55: 'KeyB', 56: 'KeyH', 57: 'KeyN', 58: 'KeyJ', 59: 'KeyM',
-      // 中音オクターブ (C4-E5)
-      60: 'KeyA', 61: 'KeyW', 62: 'KeyS', 63: 'KeyE', 64: 'KeyD',
-      65: 'KeyF', 66: 'KeyT', 67: 'KeyG', 68: 'KeyY', 69: 'KeyH', 70: 'KeyU', 71: 'KeyJ',
-      72: 'KeyK', 73: 'KeyO', 74: 'KeyL', 75: 'KeyP', 76: 'Semicolon',
-      // 高音 (F5-C6)
-      77: 'Quote', 78: 'BracketLeft', 79: 'BracketRight', 80: 'Backslash',
-      81: 'Digit1', 82: 'Digit2', 83: 'Digit3', 84: 'Digit4'
-    };
-
-    // 競合しないようにe.code -> midi配列（中音優先、低音は別マッピング）
     const CODE_TO_MIDI = {
       'KeyZ': 48, 'KeyX': 50, 'KeyC': 52, 'KeyV': 53, 'KeyB': 55, 'KeyN': 57, 'KeyM': 59,
       'KeyA': 60, 'KeyW': 61, 'KeyS': 62, 'KeyE': 63, 'KeyD': 64,
@@ -242,20 +262,15 @@
     const MIDI_TO_LABEL = {};
     Object.entries(CODE_TO_MIDI).forEach(([code, midi]) => {
       MIDI_TO_LABEL[midi] = code
-        .replace('Key', '')
-        .replace('Digit', '')
-        .replace('Semicolon', ';')
-        .replace('Quote', ':')
-        .replace('BracketLeft', '@')
-        .replace('BracketRight', '[')
+        .replace('Key', '').replace('Digit', '').replace('Semicolon', ';')
+        .replace('Quote', ':').replace('BracketLeft', '@').replace('BracketRight', '[')
         .replace('Backslash', ']');
     });
 
-    const START_MIDI = 48; // C3
-    const END_MIDI = 84;   // C6
-    const whiteKeys = [];
+    const START_MIDI = 48;
+    const END_MIDI = 84;
     const keyElements = new Map();
-    const keyGeometry = new Map(); // midi -> { leftPct, widthPct, isBlack }
+    const keyGeometry = new Map();
 
     function isBlack(midi) {
       return [1, 3, 6, 8, 10].includes(midi % 12);
@@ -264,27 +279,22 @@
     function buildPiano() {
       const piano = document.getElementById('piano');
       piano.innerHTML = '';
-      whiteKeys.length = 0;
-
+      const whiteKeys = [];
       for (let m = START_MIDI; m <= END_MIDI; m++) {
         if (!isBlack(m)) whiteKeys.push(m);
       }
-
-      const wCount = whiteKeys.length;
-      const wPct = 100 / wCount;
-
+      const wPct = 100 / whiteKeys.length;
       let wIndex = 0;
+
       for (let m = START_MIDI; m <= END_MIDI; m++) {
         if (!isBlack(m)) {
           const el = document.createElement('div');
           el.className = 'piano-key-white';
           el.dataset.midi = m;
-
           const label = MIDI_TO_LABEL[m] || '';
           const noteName = NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
           el.innerHTML = `<span class="text-[10px] font-bold text-slate-700">${label}</span><span class="text-[8px] text-slate-400 hidden sm:inline">${noteName}</span>`;
 
-          // 右に黒鍵があるか
           if (m + 1 <= END_MIDI && isBlack(m + 1)) {
             const bm = m + 1;
             const bel = document.createElement('div');
@@ -294,58 +304,39 @@
             attachPointer(bel, bm);
             el.appendChild(bel);
             keyElements.set(bm, bel);
-            keyGeometry.set(bm, {
-              leftPct: (wIndex + 0.69) * wPct,
-              widthPct: wPct * 0.62,
-              isBlack: true
-            });
+            keyGeometry.set(bm, { leftPct: (wIndex + 0.69) * wPct, widthPct: wPct * 0.62, isBlack: true });
           }
 
           attachPointer(el, m);
           piano.appendChild(el);
           keyElements.set(m, el);
-          keyGeometry.set(m, {
-            leftPct: wIndex * wPct,
-            widthPct: wPct,
-            isBlack: false
-          });
+          keyGeometry.set(m, { leftPct: wIndex * wPct, widthPct: wPct, isBlack: false });
           wIndex++;
         }
       }
     }
 
     const pressedMidis = new Set();
-
     function attachPointer(el, midi) {
-      el.addEventListener('pointerdown', (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-        pressNote(midi);
-      });
-      el.addEventListener('pointerup', (e) => {
-        e.stopPropagation();
-        releaseNote(midi);
-      });
+      el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); pressNote(midi); });
+      el.addEventListener('pointerup', (e) => { e.stopPropagation(); releaseNote(midi); });
       el.addEventListener('pointerleave', () => releaseNote(midi));
       el.addEventListener('pointercancel', () => releaseNote(midi));
     }
-
     function pressNote(midi) {
       if (pressedMidis.has(midi)) return;
       pressedMidis.add(midi);
       const el = keyElements.get(midi);
       if (el) el.classList.add('active');
-      playMidi(midi, 0.7);
+      playMidi(midi, 0.8);
       checkPracticeHit(midi);
     }
-
     function releaseNote(midi) {
       pressedMidis.delete(midi);
       const el = keyElements.get(midi);
       if (el) el.classList.remove('active');
     }
 
-    // キーボード入力（e.code使用でIME影響なし）
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'Space') {
@@ -355,219 +346,126 @@
         return;
       }
       const midi = CODE_TO_MIDI[e.code];
-      if (midi !== undefined) {
-        e.preventDefault();
-        pressNote(midi);
-      }
+      if (midi !== undefined) { e.preventDefault(); pressNote(midi); }
     });
-
     window.addEventListener('keyup', (e) => {
       const midi = CODE_TO_MIDI[e.code];
       if (midi !== undefined) releaseNote(midi);
     });
 
-    // ===== 楽曲データ（中級・上級・3〜4音同時押し対応） =====
-    // 各要素: [開始拍, [MIDI番号の配列], 長さ(拍)]
-    function buildClairDeLune() {
-      const seq = [];
+    // ===== 曲追加を簡単にするヘルパー（音名文字列 "C4 E4 G4" または MIDI配列に対応） =====
+    const NAME_TO_SEMITONE = {
+      'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5,
+      'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
+    };
+    function noteToMidi(n) {
+      if (typeof n === 'number') return n;
+      const m = n.trim().match(/^([A-G][#b]?)(-?\d)$/);
+      if (!m) return 60;
+      return (parseInt(m[2], 10) + 1) * 12 + NAME_TO_SEMITONE[m[1]];
+    }
+    function createSong(title, bpm, steps) {
       let t = 0;
-      const add = (notes, dur = 1.0, step = null) => {
-        seq.push([t, notes, dur]);
-        t += (step !== null ? step : dur);
-      };
-
-      // A: 冒頭テーマ（静かな和音と旋律）
-      add([53, 65, 69], 2.0);
-      add([53, 65, 68], 1.0);
-      add([61, 65, 70], 1.5);
-      add([61, 65, 68], 1.5);
-      add([56, 63, 68], 2.0);
-      add([56, 63, 66], 1.0);
-      add([53, 61, 65], 2.0);
-      add([53, 60, 63], 1.0);
-
-      // 冒頭テーマ繰り返し・展開（3音和音）
-      add([51, 58, 63], 1.5);
-      add([51, 58, 61], 1.5);
-      add([49, 56, 61], 2.0);
-      add([53, 60, 65], 1.0);
-      add([53, 61, 65], 1.5);
-      add([56, 63, 68], 1.5);
-      add([53, 65, 70], 2.0);
-      add([53, 65, 68], 1.0);
-
-      // B: 中盤アルペジオ（Un poco mosso）
-      const arps = [
-        [49, 56, 61, 65, 68, 73],
-        [49, 56, 61, 63, 68, 72],
-        [51, 58, 63, 66, 70, 75],
-        [53, 60, 65, 68, 72, 77],
-        [54, 61, 66, 69, 73, 78],
-        [56, 63, 68, 71, 75, 80]
-      ];
-      for (const ch of arps) {
-        // 低音3和音 + 流れるアルペジオ
-        add([ch[0], ch[1], ch[2]], 0.5, 0.5);
-        add([ch[3]], 0.5, 0.5);
-        add([ch[4]], 0.5, 0.5);
-        add([ch[5]], 0.5, 0.5);
-        add([ch[4]], 0.5, 0.5);
-        add([ch[3]], 0.5, 0.5);
+      const events = [];
+      for (const [notes, dur, stepOverride] of steps) {
+        const midis = (Array.isArray(notes) ? notes : notes.split(/\s+/)).map(noteToMidi);
+        events.push([t, midis, dur]);
+        t += (stepOverride !== undefined ? stepOverride : dur);
       }
-
-      // C: クライマックス（厚い3〜4音和音）
-      const climax = [
-        [49, 61, 65, 73],
-        [51, 63, 66, 75],
-        [53, 65, 68, 77],
-        [54, 66, 70, 78],
-        [56, 68, 72, 80],
-        [58, 70, 73, 82],
-        [56, 68, 72, 80],
-        [53, 65, 68, 77]
-      ];
-      for (const ch of climax) {
-        add(ch, 1.5, 1.5);
-      }
-
-      // A': 再現部（静かな収束）
-      add([53, 65, 69], 2.0);
-      add([53, 65, 68], 1.0);
-      add([61, 65, 70], 1.5);
-      add([61, 65, 68], 1.5);
-      add([56, 63, 68], 2.0);
-      add([53, 61, 65], 2.0);
-
-      // コーダ（消えゆくアルペジオ）
-      const coda = [49, 56, 61, 65, 68, 73, 77, 80];
-      coda.forEach((n, idx) => add([n], idx === coda.length - 1 ? 3.0 : 0.45, 0.45));
-      add([49, 61, 65, 68], 4.0, 4.0);
-
-      return { bpm: 78, events: seq };
+      return { title, bpm, events };
     }
 
-    function buildMoonlight() {
-      const seq = [];
-      let t = 0;
-      const bars = [
-        { bass: 49, arp: [56, 61, 64], mel: [68, null, null] },
-        { bass: 49, arp: [56, 61, 64], mel: [68, 68, null] },
-        { bass: 57, arp: [57, 61, 64], mel: [69, null, null] },
-        { bass: 54, arp: [57, 62, 66], mel: [69, 69, null] },
-        { bass: 56, arp: [56, 61, 64], mel: [68, null, null] },
-        { bass: 56, arp: [54, 60, 63], mel: [68, null, null] },
-        { bass: 49, arp: [56, 61, 64], mel: [64, 61, 56] }
-      ];
-      for (const b of bars) {
-        for (let i = 0; i < 4; i++) {
-          const notes = [b.arp[i % 3]];
-          if (i === 0) notes.unshift(b.bass);
-          if (i === 0 && b.mel[0]) notes.push(b.mel[0]);
-          if (i === 2 && b.mel[1]) notes.push(b.mel[1]);
-          seq.push([t, [...new Set(notes)], 0.55]);
-          t += 0.55;
-        }
-      }
-      seq.push([t, [49, 56, 61, 64], 3.0]);
-      return { bpm: 64, events: seq };
-    }
-
-    function buildCanon() {
-      const seq = [];
-      let t = 0;
-      const prog = [
-        [48, 60, 64, 67], // C
-        [55, 59, 62, 67], // G
-        [57, 60, 64, 69], // Am
-        [52, 55, 59, 64], // Em
-        [53, 57, 60, 65], // F
-        [48, 52, 55, 60], // C
-        [53, 57, 60, 65], // F
-        [55, 59, 62, 67]  // G
-      ];
-      for (const ch of prog) {
-        seq.push([t, ch, 1.0]); t += 1.0;
-        seq.push([t, [ch[1], ch[2], ch[3] + 5], 0.5]); t += 0.5;
-        seq.push([t, [ch[1], ch[2], ch[3] + 4], 0.5]); t += 0.5;
-        seq.push([t, [ch[0], ch[2], ch[3] + 2], 1.0]); t += 1.0;
-      }
-      seq.push([t, [48, 60, 64, 67], 3.0]);
-      return { bpm: 92, events: seq };
-    }
-
-    const SONGS = {
-      clair: buildClairDeLune,
-      moonlight: buildMoonlight,
-      canon: buildCanon
+    // ★ 新曲を追加したいときは、ここに createSong(...) を1ブロック足すだけ！
+    const SONG_DEFS = {
+      clair: () => createSong('月の光（ドビュッシー / フル構成・中〜上級）', 78, [
+        [['F3', 'F4', 'A4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0], [['Db4', 'F4', 'Bb4'], 1.5], [['Db4', 'F4', 'Ab4'], 1.5],
+        [['Ab3', 'Eb4', 'Ab4'], 2.0], [['Ab3', 'Eb4', 'Gb4'], 1.0], [['F3', 'Db4', 'F4'], 2.0], [['F3', 'Eb4', 'Gb4'], 1.0],
+        [['Eb3', 'Bb3', 'Eb4'], 1.5], [['Eb3', 'Bb3', 'Db4'], 1.5], [['Db3', 'Ab3', 'Db4'], 2.0], [['F3', 'C4', 'F4'], 1.0],
+        [['F3', 'Db4', 'F4'], 1.5], [['Ab3', 'Eb4', 'Ab4'], 1.5], [['F3', 'F4', 'Bb4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0],
+        // 中盤アルペジオ＋3音和音
+        ...['Db3 Ab3 Db4 F4 Ab4 Db5', 'Db3 Ab3 Db4 Eb4 Ab4 C5', 'Eb3 Bb3 Eb4 Gb4 Bb4 Eb5', 'F3 C4 F4 Ab4 C5 F5', 'Gb3 Db4 Gb4 A4 Db5 Gb5', 'Ab3 Eb4 Ab4 B4 Eb5 Ab5']
+          .flatMap(grp => {
+            const ns = grp.split(' ');
+            return [
+              [[ns[0], ns[1], ns[2]], 0.5, 0.5], [[ns[3]], 0.5, 0.5], [[ns[4]], 0.5, 0.5],
+              [[ns[5]], 0.5, 0.5], [[ns[4]], 0.5, 0.5], [[ns[3]], 0.5, 0.5]
+            ];
+          }),
+        // クライマックス（4音和音）
+        [['Db3', 'Db4', 'F4', 'Db5'], 1.5], [['Eb3', 'Eb4', 'Gb4', 'Eb5'], 1.5],
+        [['F3', 'F4', 'Ab4', 'F5'], 1.5], [['Gb3', 'Gb4', 'Bb4', 'Gb5'], 1.5],
+        [['Ab3', 'Ab4', 'C5', 'Ab5'], 1.5], [['Bb3', 'Bb4', 'Db5', 'Bb5'], 1.5],
+        [['Ab3', 'Ab4', 'C5', 'Ab5'], 1.5], [['F3', 'F4', 'Ab4', 'F5'], 1.5],
+        // 再現部・終結
+        [['F3', 'F4', 'A4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0], [['Db4', 'F4', 'Bb4'], 1.5], [['Db4', 'F4', 'Ab4'], 1.5],
+        [['Ab3', 'Eb4', 'Ab4'], 2.0], [['F3', 'Db4', 'F4'], 2.0],
+        ...['Db3', 'Ab3', 'Db4', 'F4', 'Ab4', 'Db5', 'F5', 'Ab5'].map((n, i, a) => [[n], i === a.length - 1 ? 3.0 : 0.45, 0.45]),
+        [['Db3', 'Db4', 'F4', 'Ab4'], 4.0]
+      ]),
+      moonlight: () => createSong('月光ソナタ 第1楽章（中級・3音和音）', 64, [
+        ...[['Db3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['Db3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['A3', 'A3', 'Db4', 'E4', 'A4'],
+             ['Gb3', 'A3', 'D4', 'Gb4', 'A4'], ['Ab3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['Ab3', 'Gb3', 'C4', 'Eb4', 'Ab4'],
+             ['Db3', 'Ab3', 'Db4', 'E4', 'E4']]
+          .flatMap(([b, a1, a2, a3, m]) => [
+            [[b, a1, m], 0.55], [[a2], 0.55], [[a3, m], 0.55], [[a1], 0.55]
+          ]),
+        [['Db3', 'Ab3', 'Db4', 'E4'], 3.0]
+      ]),
+      canon: () => createSong('カノン（上級・3〜4音和音）', 92, [
+        ...[['C3','C4','E4','G4'], ['G3','B3','D4','G4'], ['A3','C4','E4','A4'], ['E3','G3','B3','E4'],
+             ['F3','A3','C4','F4'], ['C3','E3','G3','C4'], ['F3','A3','C4','F4'], ['G3','B3','D4','G4']]
+          .flatMap(ch => [
+            [ch, 1.0], [[ch[1], ch[2], ch[3] + 5], 0.5], [[ch[1], ch[2], ch[3] + 4], 0.5], [[ch[0], ch[2], ch[3] + 2], 1.0]
+          ]),
+        [['C3','C4','E4','G4'], 3.0]
+      ])
     };
 
+    const songSelect = document.getElementById('songSelect');
+    Object.entries(SONG_DEFS).forEach(([key, fn]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = fn().title;
+      songSelect.appendChild(opt);
+    });
+
     // ===== ノーツ落下エンジン =====
-    let currentSong = SONGS.clair();
+    let currentSong = SONG_DEFS.clair();
     let isPlaying = false;
-    let songTime = 0; // 秒
+    let songTime = 0;
     let lastFrame = null;
     let nextEventIdx = 0;
     let waitingNotes = new Set();
     let activeBars = [];
-    const LEAD_TIME = 2.6; // 落ちてくる秒数
+    const LEAD_TIME = 2.6;
 
-    function resetGame() {
-      isPlaying = false;
-      songTime = 0;
-      lastFrame = null;
-      nextEventIdx = 0;
-      waitingNotes.clear();
-      clearTargets();
-      activeBars.forEach(b => b.el.remove());
-      activeBars = [];
-      currentSong = SONGS[document.getElementById('songSelect').value]();
-      document.getElementById('statusText').textContent = '準備OK！「▶ 開始」でスタートします';
-      document.getElementById('chordInfo').textContent = '';
-      renderFrame();
-    }
-
-    function clearTargets() {
-      keyElements.forEach(el => el.classList.remove('target'));
-    }
-
+    function clearTargets() { keyElements.forEach(el => el.classList.remove('target')); }
     function setTargets(notes) {
       clearTargets();
-      notes.forEach(m => {
-        const el = keyElements.get(m);
-        if (el) el.classList.add('target');
-      });
+      notes.forEach(m => { const el = keyElements.get(m); if (el) el.classList.add('target'); });
       const labels = notes.map(m => MIDI_TO_LABEL[m] || m).join(' + ');
       document.getElementById('chordInfo').textContent = notes.length ? `同時押し: [ ${labels} ]` : '';
     }
-
     function checkPracticeHit(midi) {
       if (!isPlaying || !document.getElementById('practiceMode').checked) return;
       if (waitingNotes.has(midi)) {
         waitingNotes.delete(midi);
         const el = keyElements.get(midi);
         if (el) el.classList.remove('target');
-        if (waitingNotes.size === 0) {
-          nextEventIdx++;
-          document.getElementById('chordInfo').textContent = '';
-        }
+        if (waitingNotes.size === 0) { nextEventIdx++; document.getElementById('chordInfo').textContent = ''; }
       }
     }
-
     function renderFrame() {
       const fallArea = document.getElementById('fallArea');
       const h = fallArea.clientHeight;
       const beatSec = 60 / currentSong.bpm;
-
-      // 既存バーを消して再描画（軽量・確実）
       activeBars.forEach(b => b.el.remove());
       activeBars = [];
 
       currentSong.events.forEach(([beat, notes, dur], idx) => {
         if (idx < nextEventIdx) return;
-        const noteSec = beat * beatSec;
-        const diff = noteSec - songTime; // 0で着地
+        const diff = beat * beatSec - songTime;
         if (diff > LEAD_TIME || diff < -dur * beatSec) return;
-
         const barHeight = Math.max(18, (dur * beatSec / LEAD_TIME) * h);
         const bottomPx = (diff / LEAD_TIME) * h;
 
@@ -586,7 +484,6 @@
         });
       });
     }
-
     function loop(ts) {
       if (!isPlaying) return;
       if (!lastFrame) lastFrame = ts;
@@ -600,13 +497,9 @@
       if (nextEventIdx < currentSong.events.length) {
         const [beat, notes, dur] = currentSong.events[nextEventIdx];
         const targetSec = beat * beatSec;
-
         if (practice && songTime >= targetSec) {
           songTime = targetSec;
-          if (waitingNotes.size === 0) {
-            notes.forEach(m => waitingNotes.add(m));
-            setTargets(notes);
-          }
+          if (waitingNotes.size === 0) { notes.forEach(m => waitingNotes.add(m)); setTargets(notes); }
           document.getElementById('statusText').textContent = `⏳ 待機中：光っている ${notes.length} 音を同時に押してください`;
         } else {
           songTime += dt * speed;
@@ -621,37 +514,25 @@
         document.getElementById('statusText').textContent = '🎉 完走！お疲れさまでした！';
         isPlaying = false;
       }
-
       renderFrame();
       if (isPlaying) requestAnimationFrame(loop);
     }
+    function resetGame() {
+      isPlaying = false; songTime = 0; lastFrame = null; nextEventIdx = 0; waitingNotes.clear();
+      clearTargets(); activeBars.forEach(b => b.el.remove()); activeBars = [];
+      currentSong = SONG_DEFS[songSelect.value]();
+      document.getElementById('statusText').textContent = '準備OK！「▶ 開始」でスタートします';
+      document.getElementById('chordInfo').textContent = '';
+      renderFrame();
+    }
 
-    // ===== UIイベント =====
-    document.getElementById('songSelect').addEventListener('change', resetGame);
-    document.getElementById('playBtn').addEventListener('click', () => {
-      ensureAudio();
-      if (!isPlaying) {
-        isPlaying = true;
-        lastFrame = null;
-        requestAnimationFrame(loop);
-      }
-    });
-    document.getElementById('pauseBtn').addEventListener('click', () => {
-      isPlaying = false;
-      document.getElementById('statusText').textContent = '⏸ 一時停止中';
-    });
+    songSelect.addEventListener('change', resetGame);
+    document.getElementById('playBtn').addEventListener('click', () => { ensureAudio(); if (!isPlaying) { isPlaying = true; lastFrame = null; requestAnimationFrame(loop); } });
+    document.getElementById('pauseBtn').addEventListener('click', () => { isPlaying = false; document.getElementById('statusText').textContent = '⏸ 一時停止中'; });
     document.getElementById('resetBtn').addEventListener('click', resetGame);
-    document.getElementById('sustainToggle').addEventListener('change', (e) => {
-      sustainOn = e.target.checked;
-    });
-    document.getElementById('trDown').addEventListener('click', () => {
-      transpose = Math.max(-12, transpose - 1);
-      document.getElementById('trVal').textContent = transpose;
-    });
-    document.getElementById('trUp').addEventListener('click', () => {
-      transpose = Math.min(12, transpose + 1);
-      document.getElementById('trVal').textContent = transpose;
-    });
+    document.getElementById('sustainToggle').addEventListener('change', (e) => { sustainOn = e.target.checked; });
+    document.getElementById('trDown').addEventListener('click', () => { transpose = Math.max(-12, transpose - 1); document.getElementById('trVal').textContent = transpose; });
+    document.getElementById('trUp').addEventListener('click', () => { transpose = Math.min(12, transpose + 1); document.getElementById('trVal').textContent = transpose; });
 
     buildPiano();
     resetGame();
