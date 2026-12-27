@@ -3,26 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>バーチャルピアノ - ノーツ落下＆Shift不要Webピアノ</title>
-  <!-- Tailwind CSS -->
+  <title>バーチャルピアノ - 音ゲー風（月の光フル・和音対応）</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
-
   <style>
     body {
-      font-family: 'Inter', 'Noto Sans JP', sans-serif;
-      background-color: #090b10;
-      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+      background-color: #0b0d13;
+      color: #e2e8f0;
       user-select: none;
       -webkit-user-select: none;
       touch-action: manipulation;
       overflow-x: hidden;
     }
-
-    /* ピアノの白鍵 */
     .piano-key-white {
       position: relative;
       flex: 1;
@@ -30,971 +22,639 @@
       background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 90%, #cbd5e1 100%);
       border: 1px solid #1e293b;
       border-top: none;
-      border-radius: 0 0 8px 8px;
-      box-shadow: inset 0 -4px 6px rgba(15, 23, 42, 0.15), 0 4px 8px rgba(0, 0, 0, 0.45);
-      transition: transform 0.04s ease, background 0.04s ease, box-shadow 0.04s ease;
-      cursor: pointer;
+      border-radius: 0 0 6px 6px;
+      box-shadow: inset 0 -4px 6px rgba(15, 23, 42, 0.15);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       align-items: center;
       padding-bottom: 8px;
+      cursor: pointer;
       z-index: 1;
     }
-
     .piano-key-white.active {
-      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 55%, #0284c7 100%);
-      transform: translateY(3px);
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.85), inset 0 -2px 4px rgba(15, 23, 42, 0.3);
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 60%, #0284c7 100%);
+      transform: translateY(2px);
+      color: #082f49;
     }
-
-    /* 練習モードで次に押すべき白鍵のハイライト */
-    .piano-key-white.hint {
-      background: linear-gradient(180deg, #fef08a 0%, #facc15 70%, #eab308 100%);
-      box-shadow: 0 0 18px rgba(250, 204, 21, 0.85);
+    .piano-key-white.target {
+      box-shadow: inset 0 -6px 0 #f59e0b, 0 0 12px rgba(245, 158, 11, 0.6);
     }
-
-    /* ピアノの黒鍵 */
     .piano-key-black {
       position: absolute;
       top: 0;
-      width: 6.2%;
-      height: 58%;
+      width: 62%;
+      height: 60%;
+      left: 69%;
       background: linear-gradient(180deg, #334155 0%, #0f172a 85%, #020617 100%);
       border: 1px solid #020617;
-      border-top: none;
-      border-radius: 0 0 6px 6px;
-      box-shadow: inset 0 -4px 6px rgba(255, 255, 255, 0.08), 0 6px 12px rgba(0, 0, 0, 0.8);
-      transform: translateX(-50%);
-      transition: transform 0.04s ease, background 0.04s ease, box-shadow 0.04s ease;
-      cursor: pointer;
+      border-radius: 0 0 5px 5px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.6);
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
       align-items: center;
-      padding-bottom: 8px;
+      padding-bottom: 6px;
+      cursor: pointer;
       z-index: 10;
+      color: #cbd5e1;
     }
-
     .piano-key-black.active {
-      background: linear-gradient(180deg, #e879f9 0%, #a855f7 60%, #6b21a8 100%);
-      transform: translateX(-50%) translateY(3px);
-      box-shadow: 0 0 20px rgba(192, 132, 252, 0.9), inset 0 -2px 4px rgba(0, 0, 0, 0.4);
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 80%, #0369a1 100%);
+      transform: translateY(2px);
+      color: #ffffff;
     }
-
-    /* 練習モードで次に押すべき黒鍵のハイライト */
-    .piano-key-black.hint {
-      background: linear-gradient(180deg, #fde047 0%, #ca8a04 80%, #854d0e 100%);
-      box-shadow: 0 0 18px rgba(250, 204, 21, 0.95);
+    .piano-key-black.target {
+      box-shadow: inset 0 -5px 0 #f59e0b, 0 0 12px rgba(245, 158, 11, 0.7);
     }
-
-    /* 判定エフェクトアニメーション */
-    @keyframes popJudge {
-      0% { transform: translate(-50%, 6px) scale(0.8); opacity: 0; }
-      30% { transform: translate(-50%, -4px) scale(1.12); opacity: 1; }
-      100% { transform: translate(-50%, -18px) scale(1); opacity: 0; }
+    .note-bar {
+      position: absolute;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #082f49;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
     }
-    .judge-pop {
-      animation: popJudge 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    .note-bar.white-note {
+      background: linear-gradient(180deg, #7dd3fc 0%, #38bdf8 100%);
+      border: 1px solid #e0f2fe;
     }
-
-    input[type="range"] {
-      accent-color: #38bdf8;
+    .note-bar.black-note {
+      background: linear-gradient(180deg, #fcd34d 0%, #f59e0b 100%);
+      border: 1px solid #fef3c7;
+      color: #451a03;
+    }
+    .note-bar.hit {
+      filter: brightness(1.3);
+      box-shadow: 0 0 14px #f59e0b;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4">
+<body class="min-h-screen flex flex-col">
 
-  <!-- トップコントロール＆スコアバー -->
-  <header class="w-full max-w-5xl flex flex-col gap-2">
-    <div class="bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl p-2.5 sm:p-3 shadow-xl flex flex-wrap items-center justify-between gap-2">
-      
-      <!-- 曲選択 ＆ モード切替 -->
-      <div class="flex flex-wrap items-center gap-2">
-        <select id="songSelect" class="bg-slate-800 text-white text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-slate-700 focus:outline-none focus:border-sky-500 cursor-pointer">
-          <option value="twinkle">🎵 キラキラ星（入門）</option>
-          <option value="mary">🐑 メリーさんの羊（入門）</option>
-          <option value="ode">🎶 喜びの歌（ベートーヴェン）</option>
-          <option value="canon">✨ カノン（パッヘルベル・和音あり）</option>
-          <option value="fantaisie">🔥 幻想即興曲風フレーズ（黒鍵練習）</option>
-        </select>
-
-        <!-- プレイモード切替 -->
-        <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <button type="button" data-mode="practice" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950">練習(待つ)</button>
-          <button type="button" data-mode="normal" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">通常(判定)</button>
-          <button type="button" data-mode="free" class="mode-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white">フリー演奏</button>
-        </div>
-      </div>
-
-      <!-- 再生 / 一時停止 / リセット -->
-      <div id="transportControls" class="flex items-center gap-1.5">
-        <button id="playPauseBtn" type="button" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-sky-500/25 active:scale-95 transition cursor-pointer">
-          <span id="playPauseIcon">▶</span>
-          <span id="playPauseText">スタート</span>
-        </button>
-        <button id="restartBtn" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs sm:text-sm font-semibold border border-slate-700 active:scale-95 transition cursor-pointer" title="最初から">
-          ↺ 最初へ
-        </button>
-      </div>
-
-      <!-- スコア・コンボ表示 -->
-      <div id="scoreBoard" class="flex items-center gap-3 bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-1.5">
-        <div class="text-center">
-          <div class="text-[9px] text-slate-400 font-bold">SCORE</div>
-          <div id="scoreDisplay" class="text-sm font-extrabold text-sky-400 tabular-nums">0</div>
-        </div>
-        <div class="w-px h-6 bg-slate-800"></div>
-        <div class="text-center">
-          <div class="text-[9px] text-slate-400 font-bold">COMBO</div>
-          <div id="comboDisplay" class="text-sm font-extrabold text-amber-400 tabular-nums">0</div>
-        </div>
-      </div>
+  <!-- コントロールバー -->
+  <header class="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+    <div class="flex items-center gap-2">
+      <span class="font-bold text-sky-400">🎹 Web Piano</span>
+      <select id="songSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100">
+        <option value="clair">月の光（ドビュッシー / フル構成・中〜上級）</option>
+        <option value="moonlight">月光ソナタ 第1楽章（中級・3音和音）</option>
+        <option value="canon">カノン（上級・3〜4音和音）</option>
+      </select>
     </div>
 
-    <!-- サブ設定バー（スピード・サスティン・オクターブ・ガイド） -->
-    <div class="bg-slate-900/70 border border-slate-800/80 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <!-- スピード調整 -->
-      <div class="flex items-center gap-2">
-        <span class="text-slate-400 font-medium">速度</span>
-        <input id="speedSlider" type="range" min="0.5" max="1.5" step="0.1" value="1.0" class="w-20 sm:w-24 h-1.5 bg-slate-700 rounded-lg cursor-pointer" />
-        <span id="speedDisplay" class="font-bold text-sky-300 w-9">1.0x</span>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="playBtn" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1 rounded">▶ 開始</button>
+      <button id="pauseBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-2.5 py-1 rounded">⏸ 停止</button>
+      <button id="resetBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-2.5 py-1 rounded">↺ 最初</button>
+
+      <label class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded cursor-pointer">
+        <input id="practiceMode" type="checkbox" checked class="accent-amber-400" />
+        <span>練習（待つ）</span>
+      </label>
+
+      <label class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded cursor-pointer">
+        <input id="sustainToggle" type="checkbox" checked class="accent-sky-400" />
+        <span>サスティン (Space)</span>
+      </label>
+
+      <select id="speedSelect" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1">
+        <option value="0.5">0.5x</option>
+        <option value="0.75">0.75x</option>
+        <option value="1" selected>1.0x</option>
+        <option value="1.25">1.25x</option>
+        <option value="1.5">1.5x</option>
+      </select>
+
+      <div class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded">
+        <span>転調:</span>
+        <button id="trDown" class="px-1.5 bg-slate-700 rounded">-</button>
+        <span id="trVal" class="w-5 text-center font-mono">0</span>
+        <button id="trUp" class="px-1.5 bg-slate-700 rounded">+</button>
       </div>
-
-      <!-- サスティン -->
-      <button id="sustainBtn" type="button" class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 font-semibold transition cursor-pointer">
-        <span id="sustainDot" class="w-2 h-2 rounded-full bg-slate-500"></span>
-        <span>サスティン(Space)</span>
-      </button>
-
-      <!-- オクターブ -->
-      <div class="flex items-center gap-1.5">
-        <span class="text-slate-400">高さ</span>
-        <button id="octDownBtn" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">▼</button>
-        <span id="octDisplay" class="w-6 text-center font-bold text-white">0</span>
-        <button id="octUpBtn" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold">▲</button>
-      </div>
-
-      <!-- キーガイド表示切替 -->
-      <button id="guideToggleBtn" type="button" class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/40 font-semibold transition cursor-pointer">
-        キー文字: ON
-      </button>
     </div>
   </header>
 
-  <!-- メインエリア：ノーツ落下レーン ＋ ピアノ鍵盤 -->
-  <main class="w-full max-w-5xl my-2 flex-1 flex flex-col justify-center">
-    <div class="w-full bg-slate-900 p-1.5 sm:p-3 rounded-2xl border border-slate-800 shadow-2xl flex flex-col">
-      
-      <!-- 上からノーツが落ちてくるキャンバスエリア -->
-      <div id="laneWrapper" class="relative w-full h-52 sm:h-64 md:h-72 bg-gradient-to-b from-slate-950 via-[#0c1222] to-slate-900 rounded-t-xl overflow-hidden border-x border-t border-slate-800">
-        <canvas id="noteCanvas" class="w-full h-full block"></canvas>
-        
-        <!-- 判定ライン（鍵盤の直上） -->
-        <div class="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-sky-400 via-emerald-400 to-purple-400 shadow-[0_0_12px_rgba(56,189,248,0.9)] pointer-events-none"></div>
+  <!-- ステータスバー -->
+  <div class="bg-slate-950 border-b border-slate-800/80 px-3 py-1 flex items-center justify-between text-[11px] text-slate-400">
+    <div id="statusText">曲を選んで「▶ 開始」を押してください（Shift不要・日本語IMEのままでもOK）</div>
+    <div id="chordInfo" class="font-mono text-amber-300"></div>
+  </div>
 
-        <!-- 判定文字ポップアップ表示エリア -->
-        <div id="judgeContainer" class="absolute bottom-4 left-1/2 pointer-events-none z-20"></div>
-
-        <!-- 曲終了リザルト / スタート案内オーバーレイ -->
-        <div id="overlayBanner" class="absolute inset-0 bg-slate-950/75 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center z-30">
-          <p id="overlayTitle" class="text-base sm:text-xl font-extrabold text-white mb-1">🎵 曲をえらんで「スタート」を押そう！</p>
-          <p id="overlaySub" class="text-xs sm:text-sm text-slate-300 mb-3">「練習(待つ)」モードなら、正しいキーを押すまでノーツが待ってくれます</p>
-          <button id="overlayStartBtn" type="button" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white text-sm font-bold shadow-lg shadow-sky-500/30 active:scale-95 transition cursor-pointer">
-            ▶ 演奏スタート
-          </button>
-        </div>
-      </div>
-
-      <!-- 赤いフェルトライン -->
-      <div class="h-1.5 w-full bg-gradient-to-r from-rose-950 via-red-700 to-rose-950 shadow-inner"></div>
-
-      <!-- ピアノ鍵盤エリア -->
-      <div id="pianoKeyboard" class="relative w-full h-36 sm:h-44 md:h-48 flex bg-slate-950 rounded-b-xl overflow-hidden">
-        <!-- JSで動的生成 -->
-      </div>
+  <!-- 落下ノーツエリア -->
+  <main class="relative flex-1 flex flex-col justify-end overflow-hidden bg-slate-950">
+    <div id="fallArea" class="relative w-full h-56 sm:h-72 overflow-hidden border-b-2 border-sky-500/70 bg-[radial-gradient(circle_at_bottom,#172554_0%,#020617_75%)]">
+      <!-- ガイドライン -->
+      <div class="absolute bottom-0 left-0 right-0 h-1 bg-sky-400/80 shadow-[0_0_10px_#38bdf8]"></div>
     </div>
 
-    <p class="mt-2 text-[11px] sm:text-xs text-slate-400 text-center">
-      PCキーボードは日本語入力（「あ」）のままでもOK・Shiftキー不要！ iPhone/iPadは横画面で直接タップ＆Bluetoothキーボード両対応
-    </p>
+    <!-- ピアノ鍵盤エリア -->
+    <div id="piano" class="relative w-full h-36 sm:h-48 flex bg-slate-900 px-0.5 pb-1"></div>
   </main>
 
   <script>
-    /**
-     * バーチャルピアノ（上からノーツ落下リズムゲーム機能付き）
-     */
+    // ===== Web Audio API ピアノ音源 =====
+    let audioCtx = null;
+    const activeOscs = new Map();
+    let sustainOn = true;
+    let transpose = 0;
 
-    // ---------------------------------------------------------
-    // 1. 鍵盤定義（10白鍵 + 7黒鍵）
-    // ---------------------------------------------------------
-    // xRatio: レーン全体幅(0.0〜1.0)に対する中心位置
-    // wRatio: レーン全体幅に対するノーツ幅の割合
-    const WHITE_KEYS = [
-      { code: 'KeyA', label: 'A', noteJa: 'ド', semi: 0, isBlack: false, idx: 0 },
-      { code: 'KeyS', label: 'S', noteJa: 'レ', semi: 2, isBlack: false, idx: 1 },
-      { code: 'KeyD', label: 'D', noteJa: 'ミ', semi: 4, isBlack: false, idx: 2 },
-      { code: 'KeyF', label: 'F', noteJa: 'ファ', semi: 5, isBlack: false, idx: 3 },
-      { code: 'KeyG', label: 'G', noteJa: 'ソ', semi: 7, isBlack: false, idx: 4 },
-      { code: 'KeyH', label: 'H', noteJa: 'ラ', semi: 9, isBlack: false, idx: 5 },
-      { code: 'KeyJ', label: 'J', noteJa: 'シ', semi: 11, isBlack: false, idx: 6 },
-      { code: 'KeyK', label: 'K', noteJa: 'ド', semi: 12, isBlack: false, idx: 7 },
-      { code: 'KeyL', label: 'L', noteJa: 'レ', semi: 14, isBlack: false, idx: 8 },
-      { code: 'Semicolon', label: ';', noteJa: 'ミ', semi: 16, isBlack: false, idx: 9 },
-    ].map(k => ({
-      ...k,
-      xRatio: (k.idx + 0.5) / 10,
-      wRatio: 0.088
-    }));
-
-    const BLACK_KEYS = [
-      { code: 'KeyW', label: 'W', noteJa: 'ド#', semi: 1, isBlack: true, posPercent: 10 },
-      { code: 'KeyE', label: 'E', noteJa: 'レ#', semi: 3, isBlack: true, posPercent: 20 },
-      { code: 'KeyT', label: 'T', noteJa: 'ファ#', semi: 6, isBlack: true, posPercent: 40 },
-      { code: 'KeyY', label: 'Y', noteJa: 'ソ#', semi: 8, isBlack: true, posPercent: 50 },
-      { code: 'KeyU', label: 'U', noteJa: 'ラ#', semi: 10, isBlack: true, posPercent: 60 },
-      { code: 'KeyO', label: 'O', noteJa: 'ド#', semi: 13, isBlack: true, posPercent: 80 },
-      { code: 'KeyP', label: 'P', noteJa: 'レ#', semi: 15, isBlack: true, posPercent: 90 },
-    ].map(k => ({
-      ...k,
-      xRatio: k.posPercent / 100,
-      wRatio: 0.058
-    }));
-
-    const ALL_KEYS = [...WHITE_KEYS, ...BLACK_KEYS];
-    const KEY_MAP = new Map(ALL_KEYS.map(k => [k.code, k]));
-
-    // ---------------------------------------------------------
-    // 2. 内蔵楽曲データ（[time(秒), keyCode, duration(秒)]）
-    // ---------------------------------------------------------
-    const SONGS = {
-      twinkle: {
-        title: 'キラキラ星',
-        notes: (() => {
-          const seq = [
-            ['KeyA', 0.5], ['KeyA', 0.5], ['KeyG', 0.5], ['KeyG', 0.5], ['KeyH', 0.5], ['KeyH', 0.5], ['KeyG', 1.0],
-            ['KeyF', 0.5], ['KeyF', 0.5], ['KeyD', 0.5], ['KeyD', 0.5], ['KeyS', 0.5], ['KeyS', 0.5], ['KeyA', 1.0],
-            ['KeyG', 0.5], ['KeyG', 0.5], ['KeyF', 0.5], ['KeyF', 0.5], ['KeyD', 0.5], ['KeyD', 0.5], ['KeyS', 1.0],
-            ['KeyG', 0.5], ['KeyG', 0.5], ['KeyF', 0.5], ['KeyF', 0.5], ['KeyD', 0.5], ['KeyD', 0.5], ['KeyS', 1.0],
-            ['KeyA', 0.5], ['KeyA', 0.5], ['KeyG', 0.5], ['KeyG', 0.5], ['KeyH', 0.5], ['KeyH', 0.5], ['KeyG', 1.0],
-            ['KeyF', 0.5], ['KeyF', 0.5], ['KeyD', 0.5], ['KeyD', 0.5], ['KeyS', 0.5], ['KeyS', 0.5], ['KeyA', 1.2],
-          ];
-          let t = 1.2;
-          return seq.map(([code, dur]) => {
-            const item = { time: t, code, duration: dur * 0.85 };
-            t += dur;
-            return item;
-          });
-        })()
-      },
-      mary: {
-        title: 'メリーさんの羊',
-        notes: (() => {
-          const seq = [
-            ['KeyD', 0.45], ['KeyS', 0.45], ['KeyA', 0.45], ['KeyS', 0.45],
-            ['KeyD', 0.45], ['KeyD', 0.45], ['KeyD', 0.9],
-            ['KeyS', 0.45], ['KeyS', 0.45], ['KeyS', 0.9],
-            ['KeyD', 0.45], ['KeyG', 0.45], ['KeyG', 0.9],
-            ['KeyD', 0.45], ['KeyS', 0.45], ['KeyA', 0.45], ['KeyS', 0.45],
-            ['KeyD', 0.45], ['KeyD', 0.45], ['KeyD', 0.45], ['KeyD', 0.45],
-            ['KeyS', 0.45], ['KeyS', 0.45], ['KeyD', 0.45], ['KeyS', 0.45], ['KeyA', 1.1]
-          ];
-          let t = 1.2;
-          return seq.map(([code, dur]) => {
-            const item = { time: t, code, duration: dur * 0.85 };
-            t += dur;
-            return item;
-          });
-        })()
-      },
-      ode: {
-        title: '喜びの歌',
-        notes: (() => {
-          const seq = [
-            ['KeyD', 0.45], ['KeyD', 0.45], ['KeyF', 0.45], ['KeyG', 0.45],
-            ['KeyG', 0.45], ['KeyF', 0.45], ['KeyD', 0.45], ['KeyS', 0.45],
-            ['KeyA', 0.45], ['KeyA', 0.45], ['KeyS', 0.45], ['KeyD', 0.45],
-            ['KeyD', 0.68], ['KeyS', 0.22], ['KeyS', 0.9],
-            ['KeyD', 0.45], ['KeyD', 0.45], ['KeyF', 0.45], ['KeyG', 0.45],
-            ['KeyG', 0.45], ['KeyF', 0.45], ['KeyD', 0.45], ['KeyS', 0.45],
-            ['KeyA', 0.45], ['KeyA', 0.45], ['KeyS', 0.45], ['KeyD', 0.45],
-            ['KeyS', 0.68], ['KeyA', 0.22], ['KeyA', 1.1]
-          ];
-          let t = 1.2;
-          return seq.map(([code, dur]) => {
-            const item = { time: t, code, duration: dur * 0.85 };
-            t += dur;
-            return item;
-          });
-        })()
-      },
-      canon: {
-        title: 'カノン（同時押し和音あり）',
-        notes: (() => {
-          // 和音を含むアレンジ
-          const events = [
-            { t: 1.2, codes: ['KeyD', 'KeyA'], dur: 0.75 },
-            { t: 2.0, codes: ['KeyS', 'KeyG'], dur: 0.75 },
-            { t: 2.8, codes: ['KeyA', 'KeyH'], dur: 0.75 },
-            { t: 3.6, codes: ['KeyG', 'KeyD'], dur: 0.75 },
-            { t: 4.4, codes: ['KeyF', 'KeyA'], dur: 0.75 },
-            { t: 5.2, codes: ['KeyD', 'KeyA'], dur: 0.75 },
-            { t: 6.0, codes: ['KeyF', 'KeyA'], dur: 0.75 },
-            { t: 6.8, codes: ['KeyG', 'KeyS'], dur: 0.75 },
-            // 後半メロディ
-            { t: 7.6, codes: ['KeyK'], dur: 0.35 },
-            { t: 8.0, codes: ['KeyJ'], dur: 0.35 },
-            { t: 8.4, codes: ['KeyK'], dur: 0.35 },
-            { t: 8.8, codes: ['KeyD'], dur: 0.35 },
-            { t: 9.2, codes: ['KeyG'], dur: 0.35 },
-            { t: 9.6, codes: ['KeyK'], dur: 0.35 },
-            { t: 10.0, codes: ['KeyL'], dur: 0.35 },
-            { t: 10.4, codes: ['KeyJ'], dur: 0.35 },
-            { t: 10.8, codes: ['KeyK', 'KeyA'], dur: 1.1 },
-          ];
-          const out = [];
-          events.forEach(ev => {
-            ev.codes.forEach(c => out.push({ time: ev.t, code: c, duration: ev.dur }));
-          });
-          return out;
-        })()
-      },
-      fantaisie: {
-        title: '幻想即興曲風フレーズ（黒鍵・Shift不要）',
-        notes: (() => {
-          const seq = [
-            'KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyO', 'KeyP', 'KeyO', 'KeyY',
-            'KeyT', 'KeyE', 'KeyW', 'KeyE', 'KeyT', 'KeyY', 'KeyO', 'KeyP',
-            'KeyO', 'KeyY', 'KeyT', 'KeyE', 'KeyW', 'KeyT', 'KeyO', 'KeyP'
-          ];
-          let t = 1.2;
-          return seq.map((code, i) => {
-            const dur = i === seq.length - 1 ? 0.9 : 0.24;
-            const item = { time: t, code, duration: dur * 0.85 };
-            t += 0.25;
-            return item;
-          });
-        })()
+    function ensureAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       }
-    };
-
-    // ---------------------------------------------------------
-    // 3. ゲーム・アプリ状態管理
-    // ---------------------------------------------------------
-    const state = {
-      audioCtx: null,
-      masterGain: null,
-      sustain: false,
-      octaveOffset: 0,
-      showGuide: true,
-      activeVoices: new Map(),
-      pressedKeys: new Set(),
-      activePointers: new Map(),
-
-      // リズムゲーム状態
-      mode: 'practice', // 'practice' | 'normal' | 'free'
-      currentSongKey: 'twinkle',
-      isPlaying: false,
-      songTime: 0,
-      lastFrameTs: 0,
-      speed: 1.0,
-      score: 0,
-      combo: 0,
-      chartNotes: [], // { id, time, code, duration, hit, missed }
-      waitingForNotes: false
-    };
-
-    // DOM要素
-    const pianoEl = document.getElementById('pianoKeyboard');
-    const laneWrapper = document.getElementById('laneWrapper');
-    const canvas = document.getElementById('noteCanvas');
-    const ctx = canvas.getContext('2d');
-    const songSelect = document.getElementById('songSelect');
-    const modeBtns = document.querySelectorAll('.mode-btn');
-    const playPauseBtn = document.getElementById('playPauseBtn');
-    const playPauseIcon = document.getElementById('playPauseIcon');
-    const playPauseText = document.getElementById('playPauseText');
-    const restartBtn = document.getElementById('restartBtn');
-    const overlayBanner = document.getElementById('overlayBanner');
-    const overlayTitle = document.getElementById('overlayTitle');
-    const overlaySub = document.getElementById('overlaySub');
-    const overlayStartBtn = document.getElementById('overlayStartBtn');
-    const scoreDisplay = document.getElementById('scoreDisplay');
-    const comboDisplay = document.getElementById('comboDisplay');
-    const judgeContainer = document.getElementById('judgeContainer');
-    const speedSlider = document.getElementById('speedSlider');
-    const speedDisplay = document.getElementById('speedDisplay');
-    const sustainBtn = document.getElementById('sustainBtn');
-    const sustainDot = document.getElementById('sustainDot');
-    const octDownBtn = document.getElementById('octDownBtn');
-    const octUpBtn = document.getElementById('octUpBtn');
-    const octDisplay = document.getElementById('octDisplay');
-    const guideToggleBtn = document.getElementById('guideToggleBtn');
-    const transportControls = document.getElementById('transportControls');
-    const scoreBoard = document.getElementById('scoreBoard');
-
-    // ---------------------------------------------------------
-    // 4. Web Audio API ピアノ音源
-    // ---------------------------------------------------------
-    function initAudio() {
-      if (!state.audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        state.audioCtx = new AudioContext();
-        state.masterGain = state.audioCtx.createGain();
-        state.masterGain.gain.value = 0.75;
-
-        const compressor = state.audioCtx.createDynamicsCompressor();
-        compressor.threshold.setValueAtTime(-12, state.audioCtx.currentTime);
-        compressor.ratio.setValueAtTime(4, state.audioCtx.currentTime);
-
-        state.masterGain.connect(compressor);
-        compressor.connect(state.audioCtx.destination);
-      }
-      if (state.audioCtx.state === 'suspended') {
-        state.audioCtx.resume();
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
       }
     }
 
-    function midiToFreq(midi) {
-      return 440 * Math.pow(2, (midi - 69) / 12);
+    function midiToFreq(m) {
+      return 440 * Math.pow(2, (m - 69) / 12);
     }
 
-    function noteOn(code) {
-      const keyData = KEY_MAP.get(code);
-      if (!keyData) return;
+    function playMidi(midi, duration = 0.8) {
+      ensureAudio();
+      const targetMidi = midi + transpose;
+      const freq = midiToFreq(targetMidi);
+      const now = audioCtx.currentTime;
 
-      initAudio();
+      const masterGain = audioCtx.createGain();
+      const osc1 = audioCtx.createOscillator();
+      const osc2 = audioCtx.createOscillator();
 
-      if (state.activeVoices.has(code)) {
-        stopVoice(code, true);
-      }
-
-      const now = state.audioCtx.currentTime;
-      const midi = 60 + keyData.semi + (state.octaveOffset * 12);
-      const freq = midiToFreq(midi);
-
-      const voiceGain = state.audioCtx.createGain();
-      const filter = state.audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(freq * 6, now);
-      filter.frequency.exponentialRampToValueAtTime(freq * 2.2, now + 0.55);
-
-      const osc1 = state.audioCtx.createOscillator();
       osc1.type = 'triangle';
-      osc1.frequency.setValueAtTime(freq, now);
-
-      const osc2 = state.audioCtx.createOscillator();
       osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, now);
       osc2.frequency.setValueAtTime(freq * 2, now);
-      const osc2Gain = state.audioCtx.createGain();
-      osc2Gain.gain.value = 0.25;
 
-      osc1.connect(filter);
-      osc2.connect(osc2Gain);
-      osc2Gain.connect(filter);
-      filter.connect(voiceGain);
-      voiceGain.connect(state.masterGain);
+      const g2 = audioCtx.createGain();
+      g2.gain.setValueAtTime(0.18, now);
 
-      voiceGain.gain.setValueAtTime(0.0001, now);
-      voiceGain.gain.linearRampToValueAtTime(0.48, now + 0.012);
-      voiceGain.gain.exponentialRampToValueAtTime(0.2, now + 0.25);
-      voiceGain.gain.exponentialRampToValueAtTime(0.001, now + (state.sustain ? 3.2 : 1.5));
+      osc1.connect(masterGain);
+      osc2.connect(g2);
+      g2.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      const release = sustainOn ? Math.max(1.4, duration + 0.9) : Math.max(0.45, duration);
+      masterGain.gain.setValueAtTime(0.001, now);
+      masterGain.gain.exponentialRampToValueAtTime(0.22, now + 0.015);
+      masterGain.gain.exponentialRampToValueAtTime(0.001, now + release);
 
       osc1.start(now);
       osc2.start(now);
+      osc1.stop(now + release + 0.05);
+      osc2.stop(now + release + 0.05);
 
-      let stopped = false;
-      const stopFn = (fast = false) => {
-        if (stopped) return;
-        stopped = true;
-        const releaseTime = fast ? 0.05 : (state.sustain ? 1.6 : 0.28);
-        const stopAt = state.audioCtx.currentTime;
-        try {
-          voiceGain.gain.cancelScheduledValues(stopAt);
-          voiceGain.gain.setValueAtTime(Math.max(voiceGain.gain.value, 0.0001), stopAt);
-          voiceGain.gain.exponentialRampToValueAtTime(0.0001, stopAt + releaseTime);
-          setTimeout(() => {
-            try {
-              osc1.stop();
-              osc2.stop();
-              voiceGain.disconnect();
-            } catch (_) {}
-          }, releaseTime * 1000 + 50);
-        } catch (_) {}
-      };
-
-      state.activeVoices.set(code, { stopFn });
-      state.pressedKeys.add(code);
-
-      const keyEl = document.querySelector(`[data-code="${code}"]`);
-      if (keyEl) keyEl.classList.add('active');
-
-      // リズムゲーム判定処理
-      handleNoteHitCheck(code);
+      return { osc1, osc2, masterGain };
     }
 
-    function stopVoice(code, fast = false) {
-      const voice = state.activeVoices.get(code);
-      if (voice) {
-        voice.stopFn(fast);
-        state.activeVoices.delete(code);
-      }
+    // ===== 鍵盤構成 (C3=48 〜 C6=84) =====
+    // 白鍵22鍵 + 黒鍵15鍵。PCキーボードはShift不要の直感配列（C4=60付近をA〜;）
+    const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const KEY_CODES = {
+      // 低音オクターブ (C3-B3)
+      48: 'KeyZ', 49: 'KeyS', 50: 'KeyX', 51: 'KeyD', 52: 'KeyC',
+      53: 'KeyV', 54: 'KeyG', 55: 'KeyB', 56: 'KeyH', 57: 'KeyN', 58: 'KeyJ', 59: 'KeyM',
+      // 中音オクターブ (C4-E5)
+      60: 'KeyA', 61: 'KeyW', 62: 'KeyS', 63: 'KeyE', 64: 'KeyD',
+      65: 'KeyF', 66: 'KeyT', 67: 'KeyG', 68: 'KeyY', 69: 'KeyH', 70: 'KeyU', 71: 'KeyJ',
+      72: 'KeyK', 73: 'KeyO', 74: 'KeyL', 75: 'KeyP', 76: 'Semicolon',
+      // 高音 (F5-C6)
+      77: 'Quote', 78: 'BracketLeft', 79: 'BracketRight', 80: 'Backslash',
+      81: 'Digit1', 82: 'Digit2', 83: 'Digit3', 84: 'Digit4'
+    };
+
+    // 競合しないようにe.code -> midi配列（中音優先、低音は別マッピング）
+    const CODE_TO_MIDI = {
+      'KeyZ': 48, 'KeyX': 50, 'KeyC': 52, 'KeyV': 53, 'KeyB': 55, 'KeyN': 57, 'KeyM': 59,
+      'KeyA': 60, 'KeyW': 61, 'KeyS': 62, 'KeyE': 63, 'KeyD': 64,
+      'KeyF': 65, 'KeyT': 66, 'KeyG': 67, 'KeyY': 68, 'KeyH': 69, 'KeyU': 70, 'KeyJ': 71,
+      'KeyK': 72, 'KeyO': 73, 'KeyL': 74, 'KeyP': 75, 'Semicolon': 76,
+      'Quote': 77, 'BracketLeft': 78, 'BracketRight': 79, 'Backslash': 80,
+      'Digit1': 49, 'Digit2': 51, 'Digit3': 54, 'Digit4': 56, 'Digit5': 58,
+      'Digit6': 81, 'Digit7': 82, 'Digit8': 83, 'Digit9': 84
+    };
+
+    const MIDI_TO_LABEL = {};
+    Object.entries(CODE_TO_MIDI).forEach(([code, midi]) => {
+      MIDI_TO_LABEL[midi] = code
+        .replace('Key', '')
+        .replace('Digit', '')
+        .replace('Semicolon', ';')
+        .replace('Quote', ':')
+        .replace('BracketLeft', '@')
+        .replace('BracketRight', '[')
+        .replace('Backslash', ']');
+    });
+
+    const START_MIDI = 48; // C3
+    const END_MIDI = 84;   // C6
+    const whiteKeys = [];
+    const keyElements = new Map();
+    const keyGeometry = new Map(); // midi -> { leftPct, widthPct, isBlack }
+
+    function isBlack(midi) {
+      return [1, 3, 6, 8, 10].includes(midi % 12);
     }
 
-    function noteOff(code) {
-      state.pressedKeys.delete(code);
-      const keyEl = document.querySelector(`[data-code="${code}"]`);
-      if (keyEl) keyEl.classList.remove('active');
+    function buildPiano() {
+      const piano = document.getElementById('piano');
+      piano.innerHTML = '';
+      whiteKeys.length = 0;
 
-      if (!state.sustain) {
-        stopVoice(code, false);
-      }
-    }
-
-    // ---------------------------------------------------------
-    // 5. リズムゲームロジック（譜面ロード・判定・描画）
-    // ---------------------------------------------------------
-    function loadSong(songKey, autoStart = false) {
-      state.currentSongKey = songKey;
-      const raw = SONGS[songKey].notes;
-      state.chartNotes = raw.map((n, idx) => ({
-        id: idx,
-        time: n.time,
-        code: n.code,
-        duration: n.duration,
-        hit: false,
-        missed: false
-      }));
-      state.songTime = 0;
-      state.score = 0;
-      state.combo = 0;
-      state.waitingForNotes = false;
-      updateScoreUI();
-      clearKeyHints();
-
-      if (state.mode === 'free') {
-        state.isPlaying = false;
-        overlayBanner.classList.add('hidden');
-      } else if (autoStart) {
-        startGame();
-      } else {
-        state.isPlaying = false;
-        updatePlayPauseUI();
-        overlayTitle.textContent = `🎵 ${SONGS[songKey].title}`;
-        overlaySub.textContent = state.mode === 'practice'
-          ? '練習モード：光った鍵盤を押すまで譜面が待ってくれます'
-          : '通常モード：リズムに合わせてノーツを叩こう！';
-        overlayStartBtn.textContent = '▶ 演奏スタート';
-        overlayBanner.classList.remove('hidden');
-      }
-    }
-
-    function startGame() {
-      initAudio();
-      // すでに曲が終わっていたら最初からリセット
-      const maxEnd = state.chartNotes.reduce((m, n) => Math.max(m, n.time + n.duration), 0);
-      if (state.songTime >= maxEnd + 0.5) {
-        loadSong(state.currentSongKey, false);
-      }
-      state.isPlaying = true;
-      state.lastFrameTs = performance.now();
-      overlayBanner.classList.add('hidden');
-      updatePlayPauseUI();
-    }
-
-    function pauseGame() {
-      state.isPlaying = false;
-      updatePlayPauseUI();
-    }
-
-    function updatePlayPauseUI() {
-      if (state.isPlaying) {
-        playPauseIcon.textContent = '⏸';
-        playPauseText.textContent = '一時停止';
-      } else {
-        playPauseIcon.textContent = '▶';
-        playPauseText.textContent = 'スタート';
-      }
-    }
-
-    function updateScoreUI() {
-      scoreDisplay.textContent = state.score;
-      comboDisplay.textContent = state.combo;
-    }
-
-    function showJudgeText(text, colorClass) {
-      const el = document.createElement('div');
-      el.className = `judge-pop text-lg sm:text-2xl font-black tracking-wider drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] ${colorClass}`;
-      el.textContent = text;
-      judgeContainer.innerHTML = '';
-      judgeContainer.appendChild(el);
-    }
-
-    function clearKeyHints() {
-      document.querySelectorAll('.piano-key-white, .piano-key-black').forEach(el => {
-        el.classList.remove('hint');
-      });
-    }
-
-    /**
-     * 鍵盤を押した時のノーツヒット判定
-     */
-    function handleNoteHitCheck(code) {
-      if (state.mode === 'free' || !state.isPlaying) return;
-
-      // 判定ウィンドウ（練習モードは広め、通常モードはタイミング重視）
-      const hitWindow = state.mode === 'practice' ? 0.35 : 0.28;
-
-      // まだ叩かれていない同じキーのノーツのうち、現在時刻に最も近いものを探す
-      let targetNote = null;
-      let minDiff = Infinity;
-
-      for (const n of state.chartNotes) {
-        if (n.hit || n.missed || n.code !== code) continue;
-        const diff = Math.abs(n.time - state.songTime);
-        if (diff <= hitWindow && diff < minDiff) {
-          minDiff = diff;
-          targetNote = n;
-        }
+      for (let m = START_MIDI; m <= END_MIDI; m++) {
+        if (!isBlack(m)) whiteKeys.push(m);
       }
 
-      if (targetNote) {
-        targetNote.hit = true;
-        state.combo += 1;
+      const wCount = whiteKeys.length;
+      const wPct = 100 / wCount;
 
-        if (minDiff <= 0.11 || state.mode === 'practice') {
-          state.score += 100 + state.combo * 5;
-          showJudgeText('PERFECT!', 'text-sky-300');
-        } else {
-          state.score += 60 + state.combo * 2;
-          showJudgeText('GOOD!', 'text-emerald-300');
-        }
-        updateScoreUI();
-      }
-    }
+      let wIndex = 0;
+      for (let m = START_MIDI; m <= END_MIDI; m++) {
+        if (!isBlack(m)) {
+          const el = document.createElement('div');
+          el.className = 'piano-key-white';
+          el.dataset.midi = m;
 
-    /**
-     * Canvasリサイズ対応
-     */
-    function resizeCanvas() {
-      const rect = laneWrapper.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      canvas.width = rect.width * dpr;
-      canvas.height = rect.height * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
+          const label = MIDI_TO_LABEL[m] || '';
+          const noteName = NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
+          el.innerHTML = `<span class="text-[10px] font-bold text-slate-700">${label}</span><span class="text-[8px] text-slate-400 hidden sm:inline">${noteName}</span>`;
 
-    /**
-     * メイン描画・時間進行ループ
-     */
-    function renderLoop(nowTs) {
-      requestAnimationFrame(renderLoop);
-
-      const dt = Math.min((nowTs - state.lastFrameTs) / 1000, 0.1);
-      state.lastFrameTs = nowTs;
-
-      const width = laneWrapper.clientWidth;
-      const height = laneWrapper.clientHeight;
-      ctx.clearRect(0, 0, width, height);
-
-      // レーンの縦ガイドライン描画（白鍵の境界線）
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i < 10; i++) {
-        const x = (width / 10) * i;
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-
-      if (state.mode === 'free') return;
-
-      // 練習モード時の「待機判定」
-      clearKeyHints();
-      let blockedByPractice = false;
-
-      if (state.isPlaying && state.mode === 'practice') {
-        // 判定ラインに到達している未ヒットのノーツがあるかチェック
-        const dueNotes = state.chartNotes.filter(n => !n.hit && n.time <= state.songTime);
-        if (dueNotes.length > 0) {
-          blockedByPractice = true;
-          // 押すべき鍵盤を光らせる
-          dueNotes.forEach(n => {
-            const keyEl = document.querySelector(`[data-code="${n.code}"]`);
-            if (keyEl) keyEl.classList.add('hint');
-          });
-        }
-      }
-
-      // 時間を進める
-      if (state.isPlaying && !blockedByPractice) {
-        state.songTime += dt * state.speed;
-      }
-
-      // 通常モードの「見逃し(MISS)」判定
-      if (state.isPlaying && state.mode === 'normal') {
-        for (const n of state.chartNotes) {
-          if (!n.hit && !n.missed && state.songTime - n.time > 0.28) {
-            n.missed = true;
-            state.combo = 0;
-            updateScoreUI();
-            showJudgeText('MISS', 'text-rose-400');
+          // 右に黒鍵があるか
+          if (m + 1 <= END_MIDI && isBlack(m + 1)) {
+            const bm = m + 1;
+            const bel = document.createElement('div');
+            bel.className = 'piano-key-black';
+            bel.dataset.midi = bm;
+            bel.innerHTML = `<span class="text-[9px] font-bold">${MIDI_TO_LABEL[bm] || ''}</span>`;
+            attachPointer(bel, bm);
+            el.appendChild(bel);
+            keyElements.set(bm, bel);
+            keyGeometry.set(bm, {
+              leftPct: (wIndex + 0.69) * wPct,
+              widthPct: wPct * 0.62,
+              isBlack: true
+            });
           }
-        }
-      }
 
-      // ノーツ描画（画面内に見えている時間幅：2.2秒分）
-      const visibleSeconds = 2.2;
-      const pxPerSecond = height / visibleSeconds;
-
-      for (const n of state.chartNotes) {
-        if (n.hit && state.mode === 'practice') continue; // 練習モードはヒットしたら即消去
-
-        const keyData = KEY_MAP.get(n.code);
-        if (!keyData) continue;
-
-        // ノーツ下端のY座標（time === songTime のとき height に一致）
-        const bottomY = height - (n.time - state.songTime) * pxPerSecond;
-        const noteHeight = Math.max(n.duration * pxPerSecond, 26);
-        const topY = bottomY - noteHeight;
-
-        // 画面外ならスキップ
-        if (bottomY < -20 || topY > height + 40) continue;
-
-        const noteW = width * keyData.wRatio;
-        const noteX = width * keyData.xRatio - noteW / 2;
-
-        // 色設定（黒鍵は紫〜ピンク系、白鍵は水色〜エメラルド系）
-        ctx.save();
-        if (n.hit) {
-          ctx.globalAlpha = 0.25;
-        } else if (n.missed) {
-          ctx.globalAlpha = 0.35;
-        }
-
-        const grad = ctx.createLinearGradient(0, topY, 0, bottomY);
-        if (keyData.isBlack) {
-          grad.addColorStop(0, '#c084fc');
-          grad.addColorStop(1, '#9333ea');
-        } else {
-          grad.addColorStop(0, '#38bdf8');
-          grad.addColorStop(1, '#0284c7');
-        }
-
-        // 角丸ノーツバー描画
-        const radius = 6;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.roundRect(noteX, topY, noteW, noteHeight, radius);
-        ctx.fill();
-
-        // 光沢枠線
-        ctx.strokeStyle = keyData.isBlack ? '#f3e8ff' : '#e0f2fe';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        // ノーツの中に押すべきキーボード文字（A, W, Sなど）を表示
-        ctx.fillStyle = '#ffffff';
-        ctx.font = `800 ${Math.min(noteW * 0.55, 16)}px Inter, sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(keyData.label, noteX + noteW / 2, bottomY - Math.min(noteHeight / 2, 16));
-
-        ctx.restore();
-      }
-
-      // 曲の終了判定
-      if (state.isPlaying) {
-        const lastEnd = state.chartNotes.reduce((m, n) => Math.max(m, n.time + n.duration), 0);
-        if (state.songTime > lastEnd + 0.8) {
-          state.isPlaying = false;
-          updatePlayPauseUI();
-          clearKeyHints();
-          overlayTitle.textContent = `🎉 演奏クリア！ スコア: ${state.score}`;
-          overlaySub.textContent = '別の曲やスピードを変えてまた挑戦しよう！';
-          overlayStartBtn.textContent = '↺ もう一度弾く';
-          overlayBanner.classList.remove('hidden');
+          attachPointer(el, m);
+          piano.appendChild(el);
+          keyElements.set(m, el);
+          keyGeometry.set(m, {
+            leftPct: wIndex * wPct,
+            widthPct: wPct,
+            isBlack: false
+          });
+          wIndex++;
         }
       }
     }
 
-    // ---------------------------------------------------------
-    // 6. 鍵盤DOM生成 ＆ UIイベント設定
-    // ---------------------------------------------------------
-    function renderKeyboard() {
-      pianoEl.innerHTML = '';
+    const pressedMidis = new Set();
 
-      WHITE_KEYS.forEach(k => {
-        const el = document.createElement('div');
-        el.className = 'piano-key-white';
-        el.dataset.code = k.code;
-        el.innerHTML = `
-          <div class="key-guide flex flex-col items-center pointer-events-none">
-            <span class="text-xs sm:text-sm font-extrabold text-slate-800">${k.label}</span>
-            <span class="text-[10px] font-semibold text-slate-500">${k.noteJa}</span>
-          </div>
-        `;
-        pianoEl.appendChild(el);
+    function attachPointer(el, midi) {
+      el.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        pressNote(midi);
       });
-
-      BLACK_KEYS.forEach(k => {
-        const el = document.createElement('div');
-        el.className = 'piano-key-black';
-        el.dataset.code = k.code;
-        el.style.left = `${k.posPercent}%`;
-        el.innerHTML = `
-          <div class="key-guide flex flex-col items-center pointer-events-none">
-            <span class="text-[11px] font-extrabold text-purple-200">${k.label}</span>
-            <span class="text-[9px] text-slate-300">${k.noteJa}</span>
-          </div>
-        `;
-        pianoEl.appendChild(el);
+      el.addEventListener('pointerup', (e) => {
+        e.stopPropagation();
+        releaseNote(midi);
       });
+      el.addEventListener('pointerleave', () => releaseNote(midi));
+      el.addEventListener('pointercancel', () => releaseNote(midi));
     }
 
-    // キーボード入力（e.codeで日本語IMEやShiftに左右されない）
+    function pressNote(midi) {
+      if (pressedMidis.has(midi)) return;
+      pressedMidis.add(midi);
+      const el = keyElements.get(midi);
+      if (el) el.classList.add('active');
+      playMidi(midi, 0.7);
+      checkPracticeHit(midi);
+    }
+
+    function releaseNote(midi) {
+      pressedMidis.delete(midi);
+      const el = keyElements.get(midi);
+      if (el) el.classList.remove('active');
+    }
+
+    // キーボード入力（e.code使用でIME影響なし）
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       if (e.code === 'Space') {
         e.preventDefault();
-        toggleSustain();
+        sustainOn = !sustainOn;
+        document.getElementById('sustainToggle').checked = sustainOn;
         return;
       }
-      if (KEY_MAP.has(e.code)) {
+      const midi = CODE_TO_MIDI[e.code];
+      if (midi !== undefined) {
         e.preventDefault();
-        noteOn(e.code);
+        pressNote(midi);
       }
     });
 
     window.addEventListener('keyup', (e) => {
-      if (KEY_MAP.has(e.code)) {
-        e.preventDefault();
-        noteOff(e.code);
+      const midi = CODE_TO_MIDI[e.code];
+      if (midi !== undefined) releaseNote(midi);
+    });
+
+    // ===== 楽曲データ（中級・上級・3〜4音同時押し対応） =====
+    // 各要素: [開始拍, [MIDI番号の配列], 長さ(拍)]
+    function buildClairDeLune() {
+      const seq = [];
+      let t = 0;
+      const add = (notes, dur = 1.0, step = null) => {
+        seq.push([t, notes, dur]);
+        t += (step !== null ? step : dur);
+      };
+
+      // A: 冒頭テーマ（静かな和音と旋律）
+      add([53, 65, 69], 2.0);
+      add([53, 65, 68], 1.0);
+      add([61, 65, 70], 1.5);
+      add([61, 65, 68], 1.5);
+      add([56, 63, 68], 2.0);
+      add([56, 63, 66], 1.0);
+      add([53, 61, 65], 2.0);
+      add([53, 60, 63], 1.0);
+
+      // 冒頭テーマ繰り返し・展開（3音和音）
+      add([51, 58, 63], 1.5);
+      add([51, 58, 61], 1.5);
+      add([49, 56, 61], 2.0);
+      add([53, 60, 65], 1.0);
+      add([53, 61, 65], 1.5);
+      add([56, 63, 68], 1.5);
+      add([53, 65, 70], 2.0);
+      add([53, 65, 68], 1.0);
+
+      // B: 中盤アルペジオ（Un poco mosso）
+      const arps = [
+        [49, 56, 61, 65, 68, 73],
+        [49, 56, 61, 63, 68, 72],
+        [51, 58, 63, 66, 70, 75],
+        [53, 60, 65, 68, 72, 77],
+        [54, 61, 66, 69, 73, 78],
+        [56, 63, 68, 71, 75, 80]
+      ];
+      for (const ch of arps) {
+        // 低音3和音 + 流れるアルペジオ
+        add([ch[0], ch[1], ch[2]], 0.5, 0.5);
+        add([ch[3]], 0.5, 0.5);
+        add([ch[4]], 0.5, 0.5);
+        add([ch[5]], 0.5, 0.5);
+        add([ch[4]], 0.5, 0.5);
+        add([ch[3]], 0.5, 0.5);
       }
-    });
 
-    window.addEventListener('blur', () => {
-      Array.from(state.pressedKeys).forEach(code => noteOff(code));
-    });
-
-    // マウス ＆ マルチタッチ操作
-    pianoEl.addEventListener('pointerdown', (e) => {
-      const target = e.target.closest('[data-code]');
-      if (!target) return;
-      e.preventDefault();
-      const code = target.dataset.code;
-      state.activePointers.set(e.pointerId, code);
-      noteOn(code);
-    });
-
-    const releasePointer = (e) => {
-      const code = state.activePointers.get(e.pointerId);
-      if (code) {
-        state.activePointers.delete(e.pointerId);
-        noteOff(code);
+      // C: クライマックス（厚い3〜4音和音）
+      const climax = [
+        [49, 61, 65, 73],
+        [51, 63, 66, 75],
+        [53, 65, 68, 77],
+        [54, 66, 70, 78],
+        [56, 68, 72, 80],
+        [58, 70, 73, 82],
+        [56, 68, 72, 80],
+        [53, 65, 68, 77]
+      ];
+      for (const ch of climax) {
+        add(ch, 1.5, 1.5);
       }
-    };
-    pianoEl.addEventListener('pointerup', releasePointer);
-    pianoEl.addEventListener('pointercancel', releasePointer);
-    pianoEl.addEventListener('pointerleave', releasePointer);
 
-    // UIコントロールのリスナー
-    songSelect.addEventListener('change', (e) => {
-      loadSong(e.target.value, false);
-    });
+      // A': 再現部（静かな収束）
+      add([53, 65, 69], 2.0);
+      add([53, 65, 68], 1.0);
+      add([61, 65, 70], 1.5);
+      add([61, 65, 68], 1.5);
+      add([56, 63, 68], 2.0);
+      add([53, 61, 65], 2.0);
 
-    modeBtns.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const newMode = btn.dataset.mode;
-        state.mode = newMode;
+      // コーダ（消えゆくアルペジオ）
+      const coda = [49, 56, 61, 65, 68, 73, 77, 80];
+      coda.forEach((n, idx) => add([n], idx === coda.length - 1 ? 3.0 : 0.45, 0.45));
+      add([49, 61, 65, 68], 4.0, 4.0);
 
-        modeBtns.forEach(b => {
-          b.className = 'mode-btn px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-400 hover:text-white';
-        });
-        btn.className = 'mode-btn px-2.5 py-1 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-950';
+      return { bpm: 78, events: seq };
+    }
 
-        if (newMode === 'free') {
-          transportControls.classList.add('opacity-40', 'pointer-events-none');
-          scoreBoard.classList.add('opacity-40');
-          overlayBanner.classList.add('hidden');
-          clearKeyHints();
-        } else {
-          transportControls.classList.remove('opacity-40', 'pointer-events-none');
-          scoreBoard.classList.remove('opacity-40');
-          loadSong(state.currentSongKey, false);
+    function buildMoonlight() {
+      const seq = [];
+      let t = 0;
+      const bars = [
+        { bass: 49, arp: [56, 61, 64], mel: [68, null, null] },
+        { bass: 49, arp: [56, 61, 64], mel: [68, 68, null] },
+        { bass: 57, arp: [57, 61, 64], mel: [69, null, null] },
+        { bass: 54, arp: [57, 62, 66], mel: [69, 69, null] },
+        { bass: 56, arp: [56, 61, 64], mel: [68, null, null] },
+        { bass: 56, arp: [54, 60, 63], mel: [68, null, null] },
+        { bass: 49, arp: [56, 61, 64], mel: [64, 61, 56] }
+      ];
+      for (const b of bars) {
+        for (let i = 0; i < 4; i++) {
+          const notes = [b.arp[i % 3]];
+          if (i === 0) notes.unshift(b.bass);
+          if (i === 0 && b.mel[0]) notes.push(b.mel[0]);
+          if (i === 2 && b.mel[1]) notes.push(b.mel[1]);
+          seq.push([t, [...new Set(notes)], 0.55]);
+          t += 0.55;
         }
-      });
-    });
-
-    playPauseBtn.addEventListener('click', () => {
-      if (state.isPlaying) {
-        pauseGame();
-      } else {
-        startGame();
       }
-    });
+      seq.push([t, [49, 56, 61, 64], 3.0]);
+      return { bpm: 64, events: seq };
+    }
 
-    overlayStartBtn.addEventListener('click', () => {
-      startGame();
-    });
+    function buildCanon() {
+      const seq = [];
+      let t = 0;
+      const prog = [
+        [48, 60, 64, 67], // C
+        [55, 59, 62, 67], // G
+        [57, 60, 64, 69], // Am
+        [52, 55, 59, 64], // Em
+        [53, 57, 60, 65], // F
+        [48, 52, 55, 60], // C
+        [53, 57, 60, 65], // F
+        [55, 59, 62, 67]  // G
+      ];
+      for (const ch of prog) {
+        seq.push([t, ch, 1.0]); t += 1.0;
+        seq.push([t, [ch[1], ch[2], ch[3] + 5], 0.5]); t += 0.5;
+        seq.push([t, [ch[1], ch[2], ch[3] + 4], 0.5]); t += 0.5;
+        seq.push([t, [ch[0], ch[2], ch[3] + 2], 1.0]); t += 1.0;
+      }
+      seq.push([t, [48, 60, 64, 67], 3.0]);
+      return { bpm: 92, events: seq };
+    }
 
-    restartBtn.addEventListener('click', () => {
-      loadSong(state.currentSongKey, true);
-    });
+    const SONGS = {
+      clair: buildClairDeLune,
+      moonlight: buildMoonlight,
+      canon: buildCanon
+    };
 
-    speedSlider.addEventListener('input', (e) => {
-      state.speed = parseFloat(e.target.value);
-      speedDisplay.textContent = `${state.speed.toFixed(1)}x`;
-    });
+    // ===== ノーツ落下エンジン =====
+    let currentSong = SONGS.clair();
+    let isPlaying = false;
+    let songTime = 0; // 秒
+    let lastFrame = null;
+    let nextEventIdx = 0;
+    let waitingNotes = new Set();
+    let activeBars = [];
+    const LEAD_TIME = 2.6; // 落ちてくる秒数
 
-    function toggleSustain() {
-      state.sustain = !state.sustain;
-      if (state.sustain) {
-        sustainBtn.classList.add('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/50');
-        sustainDot.classList.remove('bg-slate-500');
-        sustainDot.classList.add('bg-emerald-400');
-      } else {
-        sustainBtn.classList.remove('bg-emerald-500/20', 'text-emerald-300', 'border-emerald-500/50');
-        sustainDot.classList.add('bg-slate-500');
-        sustainDot.classList.remove('bg-emerald-400');
-        for (const code of Array.from(state.activeVoices.keys())) {
-          if (!state.pressedKeys.has(code)) stopVoice(code, false);
+    function resetGame() {
+      isPlaying = false;
+      songTime = 0;
+      lastFrame = null;
+      nextEventIdx = 0;
+      waitingNotes.clear();
+      clearTargets();
+      activeBars.forEach(b => b.el.remove());
+      activeBars = [];
+      currentSong = SONGS[document.getElementById('songSelect').value]();
+      document.getElementById('statusText').textContent = '準備OK！「▶ 開始」でスタートします';
+      document.getElementById('chordInfo').textContent = '';
+      renderFrame();
+    }
+
+    function clearTargets() {
+      keyElements.forEach(el => el.classList.remove('target'));
+    }
+
+    function setTargets(notes) {
+      clearTargets();
+      notes.forEach(m => {
+        const el = keyElements.get(m);
+        if (el) el.classList.add('target');
+      });
+      const labels = notes.map(m => MIDI_TO_LABEL[m] || m).join(' + ');
+      document.getElementById('chordInfo').textContent = notes.length ? `同時押し: [ ${labels} ]` : '';
+    }
+
+    function checkPracticeHit(midi) {
+      if (!isPlaying || !document.getElementById('practiceMode').checked) return;
+      if (waitingNotes.has(midi)) {
+        waitingNotes.delete(midi);
+        const el = keyElements.get(midi);
+        if (el) el.classList.remove('target');
+        if (waitingNotes.size === 0) {
+          nextEventIdx++;
+          document.getElementById('chordInfo').textContent = '';
         }
       }
     }
-    sustainBtn.addEventListener('click', toggleSustain);
 
-    octDownBtn.addEventListener('click', () => {
-      if (state.octaveOffset > -1) {
-        state.octaveOffset -= 1;
-        octDisplay.textContent = state.octaveOffset;
-      }
-    });
+    function renderFrame() {
+      const fallArea = document.getElementById('fallArea');
+      const h = fallArea.clientHeight;
+      const beatSec = 60 / currentSong.bpm;
 
-    octUpBtn.addEventListener('click', () => {
-      if (state.octaveOffset < 1) {
-        state.octaveOffset += 1;
-        octDisplay.textContent = state.octaveOffset > 0 ? `+${state.octaveOffset}` : state.octaveOffset;
-      }
-    });
+      // 既存バーを消して再描画（軽量・確実）
+      activeBars.forEach(b => b.el.remove());
+      activeBars = [];
 
-    guideToggleBtn.addEventListener('click', () => {
-      state.showGuide = !state.showGuide;
-      document.querySelectorAll('.key-guide').forEach(g => {
-        g.style.opacity = state.showGuide ? '1' : '0';
+      currentSong.events.forEach(([beat, notes, dur], idx) => {
+        if (idx < nextEventIdx) return;
+        const noteSec = beat * beatSec;
+        const diff = noteSec - songTime; // 0で着地
+        if (diff > LEAD_TIME || diff < -dur * beatSec) return;
+
+        const barHeight = Math.max(18, (dur * beatSec / LEAD_TIME) * h);
+        const bottomPx = (diff / LEAD_TIME) * h;
+
+        notes.forEach(midi => {
+          const geo = keyGeometry.get(midi);
+          if (!geo) return;
+          const div = document.createElement('div');
+          div.className = `note-bar ${geo.isBlack ? 'black-note' : 'white-note'} ${idx === nextEventIdx && diff <= 0.08 ? 'hit' : ''}`;
+          div.style.left = `${geo.leftPct}%`;
+          div.style.width = `${geo.widthPct}%`;
+          div.style.height = `${barHeight}px`;
+          div.style.bottom = `${bottomPx}px`;
+          div.textContent = MIDI_TO_LABEL[midi] || '';
+          fallArea.appendChild(div);
+          activeBars.push({ el: div });
+        });
       });
-      guideToggleBtn.textContent = state.showGuide ? 'キー文字: ON' : 'キー文字: OFF';
+    }
+
+    function loop(ts) {
+      if (!isPlaying) return;
+      if (!lastFrame) lastFrame = ts;
+      const dt = (ts - lastFrame) / 1000;
+      lastFrame = ts;
+
+      const speed = parseFloat(document.getElementById('speedSelect').value);
+      const practice = document.getElementById('practiceMode').checked;
+      const beatSec = 60 / currentSong.bpm;
+
+      if (nextEventIdx < currentSong.events.length) {
+        const [beat, notes, dur] = currentSong.events[nextEventIdx];
+        const targetSec = beat * beatSec;
+
+        if (practice && songTime >= targetSec) {
+          songTime = targetSec;
+          if (waitingNotes.size === 0) {
+            notes.forEach(m => waitingNotes.add(m));
+            setTargets(notes);
+          }
+          document.getElementById('statusText').textContent = `⏳ 待機中：光っている ${notes.length} 音を同時に押してください`;
+        } else {
+          songTime += dt * speed;
+          if (!practice && songTime >= targetSec) {
+            notes.forEach(m => playMidi(m, dur * beatSec));
+            setTargets(notes);
+            nextEventIdx++;
+          }
+          document.getElementById('statusText').textContent = `♪ 演奏中 (${nextEventIdx}/${currentSong.events.length})`;
+        }
+      } else {
+        document.getElementById('statusText').textContent = '🎉 完走！お疲れさまでした！';
+        isPlaying = false;
+      }
+
+      renderFrame();
+      if (isPlaying) requestAnimationFrame(loop);
+    }
+
+    // ===== UIイベント =====
+    document.getElementById('songSelect').addEventListener('change', resetGame);
+    document.getElementById('playBtn').addEventListener('click', () => {
+      ensureAudio();
+      if (!isPlaying) {
+        isPlaying = true;
+        lastFrame = null;
+        requestAnimationFrame(loop);
+      }
+    });
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      isPlaying = false;
+      document.getElementById('statusText').textContent = '⏸ 一時停止中';
+    });
+    document.getElementById('resetBtn').addEventListener('click', resetGame);
+    document.getElementById('sustainToggle').addEventListener('change', (e) => {
+      sustainOn = e.target.checked;
+    });
+    document.getElementById('trDown').addEventListener('click', () => {
+      transpose = Math.max(-12, transpose - 1);
+      document.getElementById('trVal').textContent = transpose;
+    });
+    document.getElementById('trUp').addEventListener('click', () => {
+      transpose = Math.min(12, transpose + 1);
+      document.getElementById('trVal').textContent = transpose;
     });
 
-    window.addEventListener('resize', resizeCanvas);
-
-    // 初期化
-    renderKeyboard();
-    resizeCanvas();
-    loadSong('twinkle', false);
-    state.lastFrameTs = performance.now();
-    requestAnimationFrame(renderLoop);
+    buildPiano();
+    resetGame();
   </script>
 </body>
 </html>
