@@ -4,8 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>バーチャルピアノ - 音ゲー風（音色切替・曲追加対応）</title>
+  <!-- Tailwind CSS（レイアウト・余白・色のユーティリティ用。デザイン変更時はここか下の<style>を触る） -->
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
+    /* =========================================================
+       [CSS 1] 全体テーマ・スマホ向けタッチ挙動
+       - user-select / touch-action: 連打や長押しで選択メニューが出るのを防止
+       ========================================================= */
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
       background-color: #0b0d13;
@@ -15,6 +20,12 @@
       touch-action: manipulation;
       overflow-x: hidden;
     }
+
+    /* =========================================================
+       [CSS 2] ピアノ白鍵スタイル
+       - .active : 押下中（水色発光＋沈み込み）
+       - .target : 練習モードで押すべき鍵盤（琥珀色の枠/グロー）
+       ========================================================= */
     .piano-key-white {
       position: relative;
       flex: 1;
@@ -40,6 +51,12 @@
     .piano-key-white.target {
       box-shadow: inset 0 -6px 0 #f59e0b, 0 0 12px rgba(245, 158, 11, 0.6);
     }
+
+    /* =========================================================
+       [CSS 3] ピアノ黒鍵スタイル
+       - left: 69% / width: 62% で白鍵の右側にオーバーラップ配置
+       - z-index: 10 で白鍵より前面に表示
+       ========================================================= */
     .piano-key-black {
       position: absolute;
       top: 0;
@@ -67,6 +84,12 @@
     .piano-key-black.target {
       box-shadow: inset 0 -5px 0 #f59e0b, 0 0 12px rgba(245, 158, 11, 0.7);
     }
+
+    /* =========================================================
+       [CSS 4] 落下ノーツ（譜面バー）スタイル
+       - .white-note / .black-note : 鍵盤種別ごとの色分け
+       - .hit : 判定ライン直前の強調表示
+       ========================================================= */
     .note-bar {
       position: absolute;
       border-radius: 4px;
@@ -96,29 +119,39 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- コントロールバー -->
+  <!-- =========================================================
+       [UI 1] コントロールバー
+       - 曲/音色プルダウンは JS 側の SONG_DEFS / INSTRUMENT_DEFS から自動生成
+       - ボタンやチェックボックスを増やす場合は ID を JS と紐づける
+       ========================================================= -->
   <header class="bg-slate-900/95 border-b border-slate-800 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
     <div class="flex flex-wrap items-center gap-2">
       <span class="font-bold text-sky-400">🎹 Web Piano</span>
+      <!-- 楽曲選択プルダウン（中身は songSelect 初期化で自動追加） -->
       <select id="songSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100"></select>
+      <!-- 音色選択プルダウン（中身は instrumentSelect 初期化で自動追加） -->
       <select id="instrumentSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-100" title="音色切替"></select>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <!-- 再生系コントロール -->
       <button id="playBtn" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1 rounded">▶ 開始</button>
       <button id="pauseBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-2.5 py-1 rounded">⏸ 停止</button>
       <button id="resetBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-100 px-2.5 py-1 rounded">↺ 最初</button>
 
+      <!-- 練習モード（判定ラインで同時押し完了まで待つ） -->
       <label class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded cursor-pointer">
         <input id="practiceMode" type="checkbox" checked class="accent-amber-400" />
         <span>練習（待つ）</span>
       </label>
 
+      <!-- サスティン（Spaceキーでもトグル） -->
       <label class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded cursor-pointer">
         <input id="sustainToggle" type="checkbox" checked class="accent-sky-400" />
         <span>サスティン (Space)</span>
       </label>
 
+      <!-- 落下速度倍率（必要なら option を追加） -->
       <select id="speedSelect" class="bg-slate-800 border border-slate-700 rounded px-1.5 py-1">
         <option value="0.5">0.5x</option>
         <option value="0.75">0.75x</option>
@@ -127,6 +160,7 @@
         <option value="1.5">1.5x</option>
       </select>
 
+      <!-- 半音単位の転調（-12〜+12） -->
       <div class="flex items-center gap-1 bg-slate-800 px-2 py-1 rounded">
         <span>転調:</span>
         <button id="trDown" class="px-1.5 bg-slate-700 rounded">-</button>
@@ -136,22 +170,33 @@
     </div>
   </header>
 
-  <!-- ステータスバー -->
+  <!-- =========================================================
+       [UI 2] ステータスバー（進行状況・待機中の同時押しキー表示）
+       ========================================================= -->
   <div class="bg-slate-950 border-b border-slate-800/80 px-3 py-1 flex items-center justify-between text-[11px] text-slate-400">
     <div id="statusText">曲と音色を選んで「▶ 開始」を押してください（Shift不要・日本語IMEのままでもOK）</div>
     <div id="chordInfo" class="font-mono text-amber-300"></div>
   </div>
 
-  <!-- 落下ノーツエリア -->
+  <!-- =========================================================
+       [UI 3] メイン演奏エリア（上: 落下ノーツ / 下: 鍵盤）
+       ========================================================= -->
   <main class="relative flex-1 flex flex-col justify-end overflow-hidden bg-slate-950">
     <div id="fallArea" class="relative w-full h-56 sm:h-72 overflow-hidden border-b-2 border-sky-500/70 bg-[radial-gradient(circle_at_bottom,#172554_0%,#020617_75%)]">
+      <!-- 判定ライン -->
       <div class="absolute bottom-0 left-0 right-0 h-1 bg-sky-400/80 shadow-[0_0_10px_#38bdf8]"></div>
     </div>
+    <!-- 鍵盤コンテナ（buildPiano() で DOM 生成） -->
     <div id="piano" class="relative w-full h-36 sm:h-48 flex bg-slate-900 px-0.5 pb-1"></div>
   </main>
 
   <script>
-    // ===== Web Audio API 音源エンジン（音色追加は INSTRUMENT_DEFS に追記） =====
+    /* =========================================================
+       [JS 1] オーディオ共通状態・初期化
+       - ensureAudio(): ユーザー操作後に AudioContext と打鍵ノイズを生成
+       - sustainOn   : サスティン有効フラグ
+       - transpose   : 転調（半音数）
+       ========================================================= */
     let audioCtx = null;
     let noiseBuffer = null;
     let sustainOn = true;
@@ -165,6 +210,7 @@
         audioCtx.resume();
       }
       if (!noiseBuffer) {
+        // 打鍵アタック用の短い減衰ノイズバッファを作成
         const len = Math.floor(audioCtx.sampleRate * 0.06);
         noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
         const data = noiseBuffer.getChannelData(0);
@@ -178,8 +224,13 @@
       return 440 * Math.pow(2, (m - 69) / 12);
     }
 
-    // ★ 今後音色を増やすときはここに定義を追加するだけ
+    /* =========================================================
+       [JS 2] 音色定義（★ 音色追加はここに 1ブロック追記するだけ）
+       - 形式: キー名: { label: '表示名', play(ctx, freq, targetMidi, duration, sustain) { ... } }
+       - プルダウン（#instrumentSelect）には自動反映される
+       ========================================================= */
     const INSTRUMENT_DEFS = {
+      // 標準グランドピアノ風
       grand_piano: {
         label: '音色: グランドピアノ',
         play(ctx, freq, targetMidi, duration, sustain) {
@@ -244,6 +295,85 @@
         }
       },
 
+      // 改良版グランドピアノ（メロディ輪郭・高音域の抜け・残響ディレイ強化）
+      concert_grand: {
+        label: '音色: グランドピアノ（改良版・メロディ強調）',
+        play(ctx, freq, targetMidi, duration, sustain) {
+          const now = ctx.currentTime;
+          const highBoost = Math.max(0, (targetMidi - 60) / 24);
+          const registerFactor = Math.max(0.55, Math.min(1.3, 1.18 - (targetMidi - 60) * 0.012));
+          const decaySec = sustain
+            ? Math.max(1.4, (duration + 1.6) * registerFactor)
+            : Math.max(0.55, (duration + 0.45) * registerFactor);
+
+          const filter = ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.setValueAtTime(1.1, now);
+          filter.frequency.setValueAtTime(Math.min(12000, freq * (8.5 + highBoost * 3.0)), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(650, freq * (2.2 + highBoost * 1.1)), now + Math.min(1.4, decaySec * 0.6));
+
+          const delay = ctx.createDelay(0.2);
+          delay.delayTime.setValueAtTime(0.028, now);
+          const delayGain = ctx.createGain();
+          delayGain.gain.setValueAtTime(0.14, now);
+          delayGain.gain.exponentialRampToValueAtTime(0.001, now + Math.min(1.2, decaySec * 0.7));
+
+          const masterGain = ctx.createGain();
+          masterGain.gain.setValueAtTime(0.0001, now);
+          masterGain.gain.linearRampToValueAtTime(0.28, now + 0.005);
+          masterGain.gain.exponentialRampToValueAtTime(0.0008, now + decaySec);
+
+          const partials = [
+            { ratio: 1, gain: 1.0, type: 'triangle', tail: 1.0, detune: 0 },
+            { ratio: 2, gain: 0.52, type: 'sine', tail: 0.82, detune: 2.4 },
+            { ratio: 3, gain: 0.22, type: 'triangle', tail: 0.55, detune: -1.6 },
+            { ratio: 4, gain: 0.11, type: 'sine', tail: 0.36, detune: 3.5 },
+            { ratio: 5, gain: 0.05 + highBoost * 0.04, type: 'sine', tail: 0.22, detune: 0 }
+          ];
+
+          partials.forEach((p) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            const partDecay = Math.max(0.2, decaySec * p.tail);
+            osc.type = p.type;
+            osc.frequency.setValueAtTime(freq * p.ratio, now);
+            if (p.detune) osc.detune.setValueAtTime(p.detune, now);
+
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(p.gain, now + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0005, now + partDecay);
+
+            osc.connect(g);
+            g.connect(filter);
+            osc.start(now);
+            osc.stop(now + partDecay + 0.05);
+          });
+
+          if (noiseBuffer) {
+            const hammer = ctx.createBufferSource();
+            hammer.buffer = noiseBuffer;
+            const hammerFilter = ctx.createBiquadFilter();
+            hammerFilter.type = 'bandpass';
+            hammerFilter.frequency.setValueAtTime(Math.min(6500, freq * 5.5), now);
+            hammerFilter.Q.setValueAtTime(1.5, now);
+            const hammerGain = ctx.createGain();
+            hammerGain.gain.setValueAtTime(0.14, now);
+            hammerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+            hammer.connect(hammerFilter);
+            hammerFilter.connect(hammerGain);
+            hammerGain.connect(masterGain);
+            hammer.start(now);
+          }
+
+          filter.connect(masterGain);
+          filter.connect(delay);
+          delay.connect(delayGain);
+          delayGain.connect(masterGain);
+          masterGain.connect(ctx.destination);
+        }
+      },
+
+      // アコースティックギター風（倍音＋胴鳴りピーキング＋ピックノイズ）
       acoustic_guitar: {
         label: '音色: ギター（アコースティック風）',
         play(ctx, freq, targetMidi, duration, sustain) {
@@ -253,7 +383,6 @@
             ? Math.max(1.0, (duration + 1.0) * registerFactor)
             : Math.max(0.35, (duration + 0.22) * registerFactor);
 
-          // 弦のピッキング（倍音豊かなsawtooth + 胴鳴りtriangle）をローパスで素早く丸める
           const bodyFilter = ctx.createBiquadFilter();
           bodyFilter.type = 'lowpass';
           bodyFilter.Q.setValueAtTime(1.6, now);
@@ -295,7 +424,6 @@
             osc.stop(now + partDecay + 0.05);
           });
 
-          // 爪・ピックが弦を弾くアタック
           const pick = ctx.createBufferSource();
           pick.buffer = noiseBuffer;
           const pickFilter = ctx.createBiquadFilter();
@@ -317,6 +445,7 @@
       }
     };
 
+    // 音色プルダウンの自動生成
     const instrumentSelect = document.getElementById('instrumentSelect');
     Object.entries(INSTRUMENT_DEFS).forEach(([key, def]) => {
       const opt = document.createElement('option');
@@ -333,7 +462,11 @@
       inst.play(audioCtx, freq, targetMidi, duration, sustainOn);
     }
 
-    // ===== 鍵盤構成 (C3=48 〜 C6=84) =====
+    /* =========================================================
+       [JS 3] 鍵盤・PCキーボード配列設定 (C3=48 〜 C6=84)
+       - Shift不要・e.code 基準のため日本語IMEのままでも反応
+       - 音域を広げたい場合は START_MIDI / END_MIDI と CODE_TO_MIDI を更新
+       ========================================================= */
     const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const CODE_TO_MIDI = {
       'KeyZ': 48, 'KeyX': 50, 'KeyC': 52, 'KeyV': 53, 'KeyB': 55, 'KeyN': 57, 'KeyM': 59,
@@ -345,6 +478,7 @@
       'Digit6': 81, 'Digit7': 82, 'Digit8': 83, 'Digit9': 84
     };
 
+    // 鍵盤上に表示する短縮ラベルを作成
     const MIDI_TO_LABEL = {};
     Object.entries(CODE_TO_MIDI).forEach(([code, midi]) => {
       MIDI_TO_LABEL[midi] = code
@@ -355,8 +489,8 @@
 
     const START_MIDI = 48;
     const END_MIDI = 84;
-    const keyElements = new Map();
-    const keyGeometry = new Map();
+    const keyElements = new Map();  // midi -> DOM要素
+    const keyGeometry = new Map(); // midi -> 落下ノーツ描画用の横位置(%)
 
     function isBlack(midi) {
       return [1, 3, 6, 8, 10].includes(midi % 12);
@@ -381,6 +515,7 @@
           const noteName = NOTE_NAMES[m % 12] + (Math.floor(m / 12) - 1);
           el.innerHTML = `<span class="text-[10px] font-bold text-slate-700">${label}</span><span class="text-[8px] text-slate-400 hidden sm:inline">${noteName}</span>`;
 
+          // 隣接する黒鍵を白鍵の子要素として配置
           if (m + 1 <= END_MIDI && isBlack(m + 1)) {
             const bm = m + 1;
             const bel = document.createElement('div');
@@ -402,6 +537,7 @@
       }
     }
 
+    // タッチ・マウス・PCキーボードの押下管理
     const pressedMidis = new Set();
     function attachPointer(el, midi) {
       el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); pressNote(midi); });
@@ -439,7 +575,11 @@
       if (midi !== undefined) releaseNote(midi);
     });
 
-    // ===== 曲追加を簡単にするヘルパー =====
+    /* =========================================================
+       [JS 4] 楽曲データ定義（★ 曲追加は SONG_DEFS に追記）
+       - createSong(タイトル, BPM, [ [音名配列 or 空白区切り文字列, 長さ(拍), 次の拍への進み幅(任意)], ... ])
+       - プルダウン（#songSelect）には自動反映される
+       ========================================================= */
     const NAME_TO_SEMITONE = {
       'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5,
       'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
@@ -501,12 +641,9 @@
           ]),
         [['C3','C4','E4','G4'], 3.0]
       ]),
-
-            howl_2: () => createSong('人生のメリーゴーランド / ハウル（フル・2音）', 108, [
-        // イントロ（ワルツの静かな導入）
+      howl_2: () => createSong('人生のメリーゴーランド / ハウル（フル・2音）', 108, [
         [['D3', 'A3'], 1.0], [['F4', 'A4'], 1.0], [['F4', 'A4'], 1.0],
         [['D3', 'A3'], 1.0], [['F4', 'A4'], 1.0], [['F4', 'A4'], 1.0],
-        // Aメロ（メインテーマ）
         [['D3', 'D4'], 1.0], [['G4'], 1.0], [['Bb4'], 1.0],
         [['D4', 'D5'], 2.0], [['C5'], 1.0],
         [['Bb3', 'Bb4'], 1.0], [['A4'], 1.0], [['G4'], 1.0],
@@ -515,7 +652,6 @@
         [['G3', 'G5'], 2.0], [['F5'], 1.0],
         [['E4', 'E5'], 1.0], [['D5'], 1.0], [['C#5'], 1.0],
         [['D4', 'D5'], 3.0],
-        // Bメロ（展開・ワルツの躍動）
         [['G3', 'Bb4'], 1.0], [['D5'], 1.0], [['G5'], 1.0],
         [['F3', 'F5'], 2.0], [['Eb5'], 1.0],
         [['D3', 'D5'], 1.0], [['C5'], 1.0], [['Bb4'], 1.0],
@@ -524,7 +660,6 @@
         [['A3', 'C4'], 1.0], [['F4'], 1.0], [['A4'], 1.0],
         [['G3', 'Bb3'], 1.0], [['E4'], 1.0], [['A4'], 1.0],
         [['D3', 'D4'], 3.0],
-        // Cメロ（転調風・盛り上がり）
         [['F3', 'A4'], 1.0], [['C5'], 1.0], [['F5'], 1.0],
         [['E3', 'E5'], 2.0], [['D5'], 1.0],
         [['D3', 'C5'], 1.0], [['Bb4'], 1.0], [['A4'], 1.0],
@@ -533,7 +668,6 @@
         [['A3', 'E5'], 2.0], [['D5'], 1.0],
         [['G3', 'C#5'], 1.0], [['D5'], 1.0], [['E5'], 1.0],
         [['A3', 'A4'], 3.0],
-        // A'メロ（再現・エンディング）
         [['D3', 'D4'], 1.0], [['G4'], 1.0], [['Bb4'], 1.0],
         [['D4', 'D5'], 2.0], [['C5'], 1.0],
         [['Bb3', 'Bb4'], 1.0], [['A4'], 1.0], [['G4'], 1.0],
@@ -543,12 +677,9 @@
         [['A3', 'C#5'], 1.5], [['E5'], 1.5],
         [['D3', 'D5'], 4.0]
       ]),
-
       howl_3: () => createSong('人生のメリーゴーランド / ハウル（フル・3音）', 108, [
-        // イントロ（ワルツの和音伴奏）
         [['D3', 'F3', 'A3'], 1.0], [['F4', 'A4', 'D5'], 1.0], [['F4', 'A4', 'D5'], 1.0],
         [['D3', 'F3', 'A3'], 1.0], [['F4', 'A4', 'D5'], 1.0], [['F4', 'A4', 'D5'], 1.0],
-        // Aメロ（3音和音メイン）
         [['D3', 'A3', 'D4'], 1.0], [['F4', 'G4'], 1.0], [['G4', 'Bb4'], 1.0],
         [['D3', 'F4', 'D5'], 2.0], [['A4', 'C5'], 1.0],
         [['Bb3', 'D4', 'Bb4'], 1.0], [['F4', 'A4'], 1.0], [['E4', 'G4'], 1.0],
@@ -557,7 +688,6 @@
         [['G3', 'Bb3', 'G5'], 2.0], [['D5', 'F5'], 1.0],
         [['A3', 'E4', 'E5'], 1.0], [['Bb4', 'D5'], 1.0], [['A4', 'C#5'], 1.0],
         [['D3', 'A3', 'D5'], 3.0],
-        // Bメロ（展開・厚みのあるワルツ）
         [['G3', 'D4', 'Bb4'], 1.0], [['G4', 'D5'], 1.0], [['Bb4', 'G5'], 1.0],
         [['F3', 'C4', 'F5'], 2.0], [['C5', 'Eb5'], 1.0],
         [['D3', 'A3', 'D5'], 1.0], [['F4', 'C5'], 1.0], [['G4', 'Bb4'], 1.0],
@@ -566,7 +696,6 @@
         [['A3', 'E4', 'C4'], 1.0], [['C4', 'F4'], 1.0], [['F4', 'A4'], 1.0],
         [['G3', 'D4', 'Bb3'], 1.0], [['C#4', 'E4'], 1.0], [['E4', 'A4'], 1.0],
         [['D3', 'A3', 'D4'], 3.0],
-        // Cメロ（転調風・クライマックス）
         [['F3', 'C4', 'A4'], 1.0], [['F4', 'C5'], 1.0], [['A4', 'F5'], 1.0],
         [['E3', 'B3', 'E5'], 2.0], [['A4', 'D5'], 1.0],
         [['D3', 'A3', 'C5'], 1.0], [['F4', 'Bb4'], 1.0], [['F4', 'A4'], 1.0],
@@ -575,7 +704,6 @@
         [['A3', 'E4', 'E5'], 2.0], [['A4', 'D5'], 1.0],
         [['G3', 'D4', 'C#5'], 1.0], [['A4', 'D5'], 1.0], [['Bb4', 'E5'], 1.0],
         [['A3', 'C#4', 'A4'], 3.0],
-        // A'メロ（再現・フィナーレ）
         [['D3', 'A3', 'D4'], 1.0], [['F4', 'G4'], 1.0], [['G4', 'Bb4'], 1.0],
         [['D3', 'F4', 'D5'], 2.0], [['A4', 'C5'], 1.0],
         [['Bb3', 'D4', 'Bb4'], 1.0], [['F4', 'A4'], 1.0], [['E4', 'G4'], 1.0],
@@ -587,6 +715,7 @@
       ])
     };
 
+    // 楽曲プルダウンの自動生成
     const songSelect = document.getElementById('songSelect');
     Object.entries(SONG_DEFS).forEach(([key, fn]) => {
       const opt = document.createElement('option');
@@ -595,7 +724,12 @@
       songSelect.appendChild(opt);
     });
 
-    // ===== ノーツ落下エンジン =====
+    /* =========================================================
+       [JS 5] 落下ノーツ・判定エンジン
+       - LEAD_TIME : ノーツが上から落ちてくる秒数（落下速度感の調整用）
+       - renderFrame(): 毎フレームのノーツ描画
+       - loop()       : 再生進行・練習モードの同時押し待機判定
+       ========================================================= */
     let currentSong = SONG_DEFS.clair();
     let isPlaying = false;
     let songTime = 0;
@@ -692,10 +826,13 @@
       renderFrame();
     }
 
+    /* =========================================================
+       [JS 6] イベントリスナー登録・初期起動
+       ========================================================= */
     songSelect.addEventListener('change', resetGame);
     instrumentSelect.addEventListener('change', () => {
       ensureAudio();
-      playMidi(60, 0.5);
+      playMidi(60, 0.5); // 音色切替時の試聴音
       const label = INSTRUMENT_DEFS[instrumentSelect.value]?.label || '';
       document.getElementById('statusText').textContent = `${label} に切り替えました`;
     });
