@@ -286,7 +286,7 @@
           hammerGain.gain.setValueAtTime(0.09, now);
           hammerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
           hammer.connect(hammerFilter);
-          hammerFilter.connect(hammerGain);
+          hammer.connect(hammerGain);
           hammerGain.connect(masterGain);
           hammer.start(now);
 
@@ -360,7 +360,7 @@
             hammerGain.gain.setValueAtTime(0.14, now);
             hammerGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
             hammer.connect(hammerFilter);
-            hammerFilter.connect(hammerGain);
+            hammer.connect(hammerGain);
             hammerGain.connect(masterGain);
             hammer.start(now);
           }
@@ -602,48 +602,8 @@
     }
 
     const SONG_DEFS = {
-      clair: () => createSong('月の光（ドビュッシー / フル構成・中〜上級）', 78, [
-        [['F3', 'F4', 'A4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0], [['Db4', 'F4', 'Bb4'], 1.5], [['Db4', 'F4', 'Ab4'], 1.5],
-        [['Ab3', 'Eb4', 'Ab4'], 2.0], [['Ab3', 'Eb4', 'Gb4'], 1.0], [['F3', 'Db4', 'F4'], 2.0], [['F3', 'Eb4', 'Gb4'], 1.0],
-        [['Eb3', 'Bb3', 'Eb4'], 1.5], [['Eb3', 'Bb3', 'Db4'], 1.5], [['Db3', 'Ab3', 'Db4'], 2.0], [['F3', 'C4', 'F4'], 1.0],
-        [['F3', 'Db4', 'F4'], 1.5], [['Ab3', 'Eb4', 'Ab4'], 1.5], [['F3', 'F4', 'Bb4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0],
-        ...['Db3 Ab3 Db4 F4 Ab4 Db5', 'Db3 Ab3 Db4 Eb4 Ab4 C5', 'Eb3 Bb3 Eb4 Gb4 Bb4 Eb5', 'F3 C4 F4 Ab4 C5 F5', 'Gb3 Db4 Gb4 A4 Db5 Gb5', 'Ab3 Eb4 Ab4 B4 Eb5 Ab5']
-          .flatMap(grp => {
-            const ns = grp.split(' ');
-            return [
-              [[ns[0], ns[1], ns[2]], 0.5, 0.5], [[ns[3]], 0.5, 0.5], [[ns[4]], 0.5, 0.5],
-              [[ns[5]], 0.5, 0.5], [[ns[4]], 0.5, 0.5], [[ns[3]], 0.5, 0.5]
-            ];
-          }),
-        [['Db3', 'Db4', 'F4', 'Db5'], 1.5], [['Eb3', 'Eb4', 'Gb4', 'Eb5'], 1.5],
-        [['F3', 'F4', 'Ab4', 'F5'], 1.5], [['Gb3', 'Gb4', 'Bb4', 'Gb5'], 1.5],
-        [['Ab3', 'Ab4', 'C5', 'Ab5'], 1.5], [['Bb3', 'Bb4', 'Db5', 'Bb5'], 1.5],
-        [['Ab3', 'Ab4', 'C5', 'Ab5'], 1.5], [['F3', 'F4', 'Ab4', 'F5'], 1.5],
-        [['F3', 'F4', 'A4'], 2.0], [['F3', 'F4', 'Ab4'], 1.0], [['Db4', 'F4', 'Bb4'], 1.5], [['Db4', 'F4', 'Ab4'], 1.5],
-        [['Ab3', 'Eb4', 'Ab4'], 2.0], [['F3', 'Db4', 'F4'], 2.0],
-        ...['Db3', 'Ab3', 'Db4', 'F4', 'Ab4', 'Db5', 'F5', 'Ab5'].map((n, i, a) => [[n], i === a.length - 1 ? 3.0 : 0.45, 0.45]),
-        [['Db3', 'Db4', 'F4', 'Ab4'], 4.0]
-      ]),
-      moonlight: () => createSong('月光ソナタ 第1楽章（中級・3音和音）', 64, [
-        ...[['Db3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['Db3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['A3', 'A3', 'Db4', 'E4', 'A4'],
-             ['Gb3', 'A3', 'D4', 'Gb4', 'A4'], ['Ab3', 'Ab3', 'Db4', 'E4', 'Ab4'], ['Ab3', 'Gb3', 'C4', 'Eb4', 'Ab4'],
-             ['Db3', 'Ab3', 'Db4', 'E4', 'E4']]
-          .flatMap(([b, a1, a2, a3, m]) => [
-            [[b, a1, m], 0.55], [[a2], 0.55], [[a3, m], 0.55], [[a1], 0.55]
-          ]),
-        [['Db3', 'Ab3', 'Db4', 'E4'], 3.0]
-      ]),
-      canon: () => createSong('カノン（上級・3〜4音和音）', 92, [
-        ...[['C3','C4','E4','G4'], ['G3','B3','D4','G4'], ['A3','C4','E4','A4'], ['E3','G3','B3','E4'],
-             ['F3','A3','C4','F4'], ['C3','E3','G3','C4'], ['F3','A3','C4','F4'], ['G3','B3','D4','G4']]
-          .flatMap(ch => [
-            [ch, 1.0], [[ch[1], ch[2], ch[3] + 5], 0.5], [[ch[1], ch[2], ch[3] + 4], 0.5], [[ch[0], ch[2], ch[3] + 2], 1.0]
-          ]),
-        [['C3','C4','E4','G4'], 3.0]
-      ]),
-
-            clair_v3: () => createSong('月の光 ver3（全7ページ・終結まで）', 72, [
-        // 1ページ目 (1〜12小節: Andante très expressif / 変ニ長調)
+      clair_v3: () => createSong('月の光 ver3（全7ページ・終結まで）', 72, [
+        // 1ページ目 (1〜12小節: Andante très expressif / 変ニ長調)[span_0](start_span)[span_0](end_span)
         [['F4', 'A4'], 1.5, 1.5], [['F4', 'Ab4'], 1.5, 1.5],
         [['F3', 'Db4', 'F4', 'Bb4'], 2.25, 2.25], [['F3', 'Db4', 'F4', 'Ab4'], 2.25, 2.25],
         [['Eb3', 'Ab3', 'Eb4', 'Ab4'], 2.25, 2.25], [['Eb3', 'Ab3', 'Gb4'], 2.25, 2.25],
@@ -655,7 +615,7 @@
         [['Eb3', 'Bb3', 'Eb4', 'Gb4'], 2.25, 2.25], [['Db3', 'Ab3', 'Db4', 'F4'], 2.25, 2.25],
         [['F3', 'C4', 'F4', 'Ab4'], 2.25, 2.25], [['F3', 'Db4', 'F4', 'Bb4'], 2.25, 2.25],
 
-        // 2ページ目 (13〜26小節: Tempo rubato / peu à peu cresc. / 8va終結手前)
+        // 2ページ目 (13〜26小節: Tempo rubato / peu à peu cresc. / 8va終結手前)[span_1](start_span)[span_1](end_span)
         [['Db4', 'F4', 'Ab4'], 1.5, 1.5], [['Eb4', 'Gb4', 'Bb4'], 1.5, 1.5], [['F4', 'Ab4', 'C5'], 1.5, 1.5],
         [['Db3', 'Ab3', 'F4', 'Ab4'], 2.25, 2.25], [['Eb3', 'Bb3', 'Eb4', 'Gb4'], 2.25, 2.25],
         [['F3', 'C4', 'F4', 'Ab4'], 2.25, 2.25], [['Gb3', 'Db4', 'Gb4', 'Bb4'], 2.25, 2.25],
@@ -664,7 +624,7 @@
         [['Db3', 'Ab3', 'Db4', 'F4'], 2.25, 2.25], [['Ab3', 'Eb4', 'Ab4', 'C5'], 2.25, 2.25],
         [['Db4', 'F4', 'Ab4', 'Db5'], 3.0, 3.0],
 
-        // 3ページ目 (27〜36小節: Un poco mosso / アルペジオ展開)
+        // 3ページ目 (27〜36小節: Un poco mosso / アルペジオ展開)[span_2](start_span)[span_2](end_span)
         ...['Db3 Ab3 Db4 F4 Ab4 Db5', 'Db3 Ab3 Db4 Eb4 Ab4 C5', 'Eb3 Bb3 Eb4 Gb4 Bb4 Eb5',
              'F3 C4 F4 Ab4 C5 F5', 'Gb3 Db4 Gb4 Bb4 Db5 Gb5', 'Ab3 Eb4 Ab4 C5 Eb5 Ab5']
           .flatMap(grp => {
@@ -675,17 +635,17 @@
             ];
           }),
 
-        // 4ページ目 (37〜42小節: En animant / ホ長調転調〜dim.)
+        // 4ページ目 (37〜42小節: En animant / ホ長調転調〜dim.)[span_3](start_span)[span_3](end_span)
         [['E3', 'B3', 'E4', 'G#4', 'B4'], 1.5, 1.5], [['F#3', 'C#4', 'F#4', 'A4', 'C#5'], 1.5, 1.5],
         [['G#3', 'D#4', 'G#4', 'B4', 'D#5'], 1.5, 1.5], [['A3', 'E4', 'A4', 'C#5', 'E5'], 1.5, 1.5],
         [['B3', 'F#4', 'B4', 'D#5', 'F#5'], 2.25, 2.25], [['E3', 'B3', 'E4', 'G#4', 'B4'], 2.25, 2.25],
 
-        // 5ページ目 (43〜50小節: Calmato / 変ニ長調回帰〜アルペジオ)
+        // 5ページ目 (43〜50小節: Calmato / 変ニ長調回帰〜アルペジオ)[span_4](start_span)[span_4](end_span)
         [['Db3', 'Ab3', 'F4', 'Ab4'], 2.25, 2.25], [['Db3', 'Ab3', 'Eb4', 'Gb4'], 2.25, 2.25],
         [['Bb3', 'Eb4', 'Gb4'], 1.5, 1.5], [['Ab3', 'Db4', 'F4'], 1.5, 1.5], [['F3', 'C4', 'Eb4'], 1.5, 1.5],
         [['Db3', 'Ab3', 'Db4', 'F4'], 2.25, 2.25], [['Ab3', 'Eb4', 'Ab4', 'C5'], 2.25, 2.25],
 
-        // 6ページ目 (51〜62小節: a Tempo I° / ppp / 8va高音〜再現部)
+        // 6ページ目 (51〜62小節: a Tempo I° / ppp / 8va高音〜再現部)[span_5](start_span)[span_5](end_span)
         [['Db3', 'Ab3', 'Db4', 'F4'], 1.25, 1.25], [['Ab4', 'C5', 'Bb5'], 1.0, 1.0],
         [['Db4', 'F4', 'Ab4'], 1.5, 1.5], [['Ab4', 'C5', 'Db5'], 0.75, 0.75], [['F4', 'Ab4', 'C5'], 0.75, 0.75],
         [['Eb3', 'Bb3', 'Eb4', 'Gb4'], 1.5, 1.5], [['Eb4', 'Gb4', 'Bb4'], 0.75, 0.75], [['Db4', 'F4', 'Ab4'], 0.75, 0.75],
@@ -696,15 +656,14 @@
         [['Db3', 'Ab3', 'Db4', 'F4'], 1.5, 1.5], [['Ab4', 'Db5', 'F5'], 0.75, 0.75], [['Ab4', 'C5', 'Eb5'], 0.75, 0.75],
         [['Db4', 'F4', 'Ab4', 'Db5'], 2.25, 2.25], [['Db3', 'Ab3', 'Db4', 'F4'], 2.25, 2.25],
 
-        // 7ページ目 (63〜72小節: morendo jusqu'à la fin / pp / 消えゆくアルペジオ〜終止和音)
+        // 7ページ目 (63〜72小節: morendo jusqu'à la fin / pp / 消えゆくアルペジオ〜終止和音)[span_6](start_span)[span_6](end_span)
         [['Db4', 'F4', 'Ab4'], 1.5, 1.5], [['Ab4', 'C5', 'Eb5'], 1.5, 1.5],
         [['Db4', 'F4', 'Ab4', 'Db5'], 2.25, 2.25], [['Db3', 'Ab3', 'Db4', 'F4'], 2.25, 2.25],
         ...['Db3', 'Ab3', 'Db4', 'F4', 'Ab4', 'Db5', 'F5', 'Ab5']
           .map((n, i) => [[n], i < 4 ? 0.5 : 0.65, i < 4 ? 0.5 : 0.65]),
         [['Db4', 'Ab4', 'Db5'], 1.5, 1.5], [['F4', 'Ab4', 'C5'], 1.5, 1.5],
         [['Db3', 'Ab3', 'Db4', 'F4', 'Ab4'], 4.0, 4.0]
-      ])[span_8](start_span)[span_8](end_span)[span_9](start_span)[span_9](end_span)[span_10](start_span)[span_10](end_span)[span_11](start_span)[span_11](end_span)[span_12](start_span)[span_12](end_span)[span_13](start_span)[span_13](end_span)[span_14](start_span)[span_14](end_span)
-      
+      ])
     };
 
     // 楽曲プルダウンの自動生成
@@ -722,7 +681,7 @@
        - renderFrame(): 毎フレームのノーツ描画
        - loop()       : 再生進行・練習モードの同時押し待機判定
        ========================================================= */
-    let currentSong = SONG_DEFS.clair();
+    let currentSong = SONG_DEFS.clair_v3();
     let isPlaying = false;
     let songTime = 0;
     let lastFrame = null;
